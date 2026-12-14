@@ -1,164 +1,155 @@
 {% extends 'base_new.html' %}
-{% load static %}
 
-{% block title %}Liste des ateliers{% endblock %}
+{% block title %}Validation des affiches | {{ block.super }}{% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-gray-50 py-8">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <!-- Header -->
-        <div class="mb-8">
-            <div class="flex items-center gap-4">
-                <div class="p-3 bg-indigo-100 rounded-xl">
-                    <i class="bx bx-image text-3xl text-indigo-600"></i>
-                </div>
-                <div>
-                    <h1 class="text-3xl font-bold text-gray-900">Liste des affiches en attente de validation</h1>
-                    <p class="text-gray-600 mt-1">Gestion des affiches d'ateliers</p>
-                </div>
+<div class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <nav aria-label="Fil d’Ariane" class="text-xs text-slate-500 mb-2">
+            <a href="{% url 'workshop_list' %}" class="hover:text-[#4a6fa5]">Ateliers</a>
+            <span aria-hidden="true" class="mx-1">/</span>
+            <span aria-current="page" class="text-slate-700 font-medium">Validation des affiches</span>
+        </nav>
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-900">Validation des affiches</h1>
+                <p class="text-sm text-slate-600 mt-1">{{ total }} affiche{{ total|pluralize }} en attente de validation{% if q %} (périmètre filtré){% endif %}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{% url 'workshops_with_poster' %}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 min-h-[40px]">
+                    <i class="bx bx-git-branch" aria-hidden="true"></i> Circuit des affiches
+                </a>
             </div>
         </div>
 
-        <!-- Table -->
-        <div class="bg-white border border-gray-200 rounded-xl shadow-sm">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <h2 class="text-lg font-semibold text-gray-900">Ateliers avec affiches</h2>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-gray-200" id="list_workshops_with_poster">
-                    <thead class="bg-gray-50">
-                        <tr>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nom</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mail</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Facebook</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Instagram</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Portail</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">VDN</th>
-                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-white divide-y divide-gray-200">
-                        {% for workshop in workshops %}
-                        <tr class="hover:bg-gray-50">
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="flex items-center">
-                                    <div class="flex-shrink-0 h-10 w-10">
-                                        <div class="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
-                                            <i class="bx bx-calendar-event text-indigo-600"></i>
-                                        </div>
-                                    </div>
-                                    <div class="ml-4">
-                                        <div class="text-sm font-medium text-gray-900">
-                                            <a href="{% url 'approve_poster_valide' workshop.pk %}" class="text-indigo-600 hover:text-indigo-900">
-                                                {{ workshop.name }}
-                                            </a>
-                                        </div>
-                                    </div>
-                                </div>
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                {{ workshop.date_start }}
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                {% if workshop.mail == True %}
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                                        <i class="bx bx-check text-xs mr-1"></i>
-                                        Oui
-                                    </span>
-                                {% else %}
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                        <i class="bx bx-x text-xs mr-1"></i>
-                                        Non
-                                    </span>
-                                {% endif %}
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                {% if workshop.facebook == True %}
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                                        <i class="bx bx-check text-xs mr-1"></i>
-                                        Oui
-                                    </span>
-                                {% else %}
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                        <i class="bx bx-x text-xs mr-1"></i>
-                                        Non
-                                    </span>
-                                {% endif %}
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                {% if workshop.instagram == True %}
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                                        <i class="bx bx-check text-xs mr-1"></i>
-                                        Oui
-                                    </span>
-                                {% else %}
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                        <i class="bx bx-x text-xs mr-1"></i>
-                                        Non
-                                    </span>
-                                {% endif %}
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                {% if workshop.portail == True %}
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                                        <i class="bx bx-check text-xs mr-1"></i>
-                                        Oui
-                                    </span>
-                                {% else %}
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                        <i class="bx bx-x text-xs mr-1"></i>
-                                        Non
-                                    </span>
-                                {% endif %}
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap">
-                                {% if workshop.vdn == True %}
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                                        <i class="bx bx-check text-xs mr-1"></i>
-                                        Oui
-                                    </span>
-                                {% else %}
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                                        <i class="bx bx-x text-xs mr-1"></i>
-                                        Non
-                                    </span>
-                                {% endif %}
-                            </td>
-                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                <a href="{% url 'approve_poster_valide' workshop.pk %}" 
-                                   class="inline-flex items-center gap-2 px-3 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition-colors">
-                                    <i class="bx bx-edit-alt"></i>
-                                    Valider
-                                </a>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+        {% if messages %}
+        <div class="mt-4 space-y-2" role="alert">
+            {% for message in messages %}
+            <p class="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{{ message }}</p>
+            {% endfor %}
         </div>
+        {% endif %}
+
+        <form method="get" action="{% url 'workshop_validate_poster_admin' %}" class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <fieldset>
+                <legend class="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-3">Filtres — combinables et partageables par URL</legend>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div class="md:col-span-2">
+                        <label for="q" class="block text-xs font-medium text-slate-600 mb-1">Recherche</label>
+                        <div class="flex gap-2">
+                            <input type="text" name="q" id="q" value="{{ q }}" placeholder="Rechercher un atelier ou un lieu…" autocomplete="off" class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4a6fa5]/30 focus:border-[#4a6fa5] min-h-[40px]" />
+                            <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#4a6fa5] text-white text-sm font-medium hover:bg-[#3d5f8f] min-h-[40px]">
+                                <i class="bx bx-search" aria-hidden="true"></i><span class="sr-only sm:not-sr-only">Rechercher</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="triSelect" class="block text-xs font-medium text-slate-600 mb-1">Tri</label>
+                        <select name="tri" id="triSelect" onchange="this.form.submit()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4a6fa5]/30 focus:border-[#4a6fa5] min-h-[40px]">
+                            <option value="date" {% if tri == 'date' %}selected{% endif %}>Date croissante</option>
+                            <option value="date-desc" {% if tri == 'date-desc' %}selected{% endif %}>Date décroissante</option>
+                            <option value="name" {% if tri == 'name' %}selected{% endif %}>Nom A-Z</option>
+                            <option value="lieu" {% if tri == 'lieu' %}selected{% endif %}>Lieu A-Z</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <a href="{% url 'workshop_validate_poster_admin' %}" title="Réinitialiser les filtres" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 min-h-[40px]">
+                            <i class="bx bx-refresh" aria-hidden="true"></i> Réinitialiser
+                        </a>
+                    </div>
+                </div>
+            </fieldset>
+        </form>
+
+        <nav aria-label="Sections de la page" class="mt-4 flex flex-wrap gap-2 text-sm">
+            <a href="#bloc-pilotage" class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50">Pilotage</a>
+            <a href="#bloc-file" class="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50">File de validation</a>
+        </nav>
     </div>
 </div>
-{% endblock %}
 
-{% block javascripts %}
-<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-<script src="https://cdn.datatables.net/v/bs5/dt-2.0.0/datatables.min.js"></script>
-<script>
-    $(document).ready(function() {
-        $('#list_workshops_with_poster').DataTable({
-            "lengthMenu": [[10, 25, 50, -1], [10, 25, 50, "Tous"]],
-            "language": {
-                "url": "https://cdn.datatables.net/plug-ins/1.11.5/i18n/French.json"
-            },
-            "responsive": true,
-            "pageLength": 25,
-            "order": [[1, "desc"]],
-            "columnDefs": [
-                { "orderable": false, "targets": [7] }
-            ]
-        });
-    });
-</script>
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div id="bloc-pilotage" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8 scroll-mt-24" role="list" aria-label="Indicateurs clés">
+        <a href="#bloc-file" class="bg-white rounded-2xl border border-[#dce3ef] shadow-sm p-6 block hover:border-[#4a6fa5] hover:shadow transition focus:outline-none focus:ring-2 focus:ring-[#4a6fa5]" role="listitem" title="Aller à la file de validation">
+            <p class="text-xs font-semibold text-[#5a6f80] uppercase tracking-wider flex items-center gap-1.5"><i class="bx bx-hourglass text-amber-600" aria-hidden="true"></i> À valider</p>
+            <p class="text-4xl font-bold text-[#2f4d75] mt-2">{{ total }}</p>
+            <p class="text-xs text-[#5a6f80] mt-1">{% if total %}Cliquer pour traiter{% else %}File vide, rien à traiter{% endif %}</p>
+        </a>
+        <div class="bg-white rounded-2xl border border-[#dce3ef] shadow-sm p-6" role="listitem">
+            <p class="text-xs font-semibold text-[#5a6f80] uppercase tracking-wider flex items-center gap-1.5"><i class="bx bx-calendar text-[#4a6fa5]" aria-hidden="true"></i> Plus ancienne</p>
+            {% if oldest %}
+            <p class="text-2xl font-bold text-[#2f4d75] mt-2">{{ oldest.date|date:"d/m/Y" }}</p>
+            <p class="text-xs text-[#5a6f80] mt-1 truncate" title="{{ oldest.name }}">{{ oldest.name }}</p>
+            {% else %}
+            <p class="text-2xl font-bold text-[#2f4d75] mt-2">&mdash;</p>
+            <p class="text-xs text-[#5a6f80] mt-1">Aucune affiche en attente</p>
+            {% endif %}
+        </div>
+        <div class="bg-white rounded-2xl border border-[#dce3ef] shadow-sm p-6" role="listitem">
+            <p class="text-xs font-semibold text-[#5a6f80] uppercase tracking-wider flex items-center gap-1.5"><i class="bx bx-buildings text-[#4a6fa5]" aria-hidden="true"></i> Lieux concernés</p>
+            <p class="text-4xl font-bold text-[#2f4d75] mt-2">{{ locations_count }}</p>
+            <p class="text-xs text-[#5a6f80] mt-1">Lieu{{ locations_count|pluralize:"x" }} distinct{{ locations_count|pluralize }}</p>
+        </div>
+    </div>
+
+    <div id="bloc-file" class="bg-white rounded-2xl border border-[#dce3ef] shadow-sm overflow-hidden scroll-mt-24">
+        <div class="px-6 py-4 border-b border-[#dce3ef] flex flex-wrap items-center gap-3 justify-between">
+            <h2 class="font-semibold text-[#1e293b] text-base"><i class="bx bx-list-check mr-1.5 text-[#4a6fa5]" aria-hidden="true"></i> File de validation</h2>
+            <span class="text-xs text-[#5a6f80]">{{ workshops|length }} atelier{{ workshops|length|pluralize }} affiché{{ workshops|length|pluralize }}</span>
+        </div>
+        {% if workshops %}
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <caption class="sr-only">Affiches en attente de validation, triées par {% if tri == 'date-desc' %}date décroissante{% elif tri == 'name' %}nom{% elif tri == 'lieu' %}lieu{% else %}date croissante{% endif %}</caption>
+                <thead class="bg-[#f8f9fc]">
+                    <tr class="text-left text-xs font-semibold text-[#5a6f80] uppercase border-b border-[#dce3ef]">
+                        <th scope="col" class="px-6 py-3">Atelier</th>
+                        <th scope="col" class="px-4 py-3">Date</th>
+                        <th scope="col" class="px-4 py-3">Aperçu</th>
+                        <th scope="col" class="px-4 py-3"><span class="sr-only">Action</span></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#dce3ef]/60">
+                    {% for workshop in workshops %}
+                    <tr class="hover:bg-[#f8f9fc]">
+                        <th scope="row" class="px-6 py-4 text-left font-normal">
+                            <a href="{% url 'approve_poster_valide' workshop.pk %}" class="text-sm font-medium text-[#2f4d75] hover:text-[#4a6fa5] hover:underline focus:outline-none focus:ring-2 focus:ring-[#4a6fa5] rounded">{{ workshop.name }}</a>
+                            <p class="mt-0.5 text-xs text-[#5a6f80]">{{ workshop.location.name }}</p>
+                        </th>
+                        <td class="px-4 py-4 whitespace-nowrap text-[#1e293b]">{{ workshop.date|date:"d/m/Y" }}{% if workshop.date_end %}<span class="text-[#5a6f80]"> — {{ workshop.date_end|date:"d/m/Y" }}</span>{% endif %}<br /><span class="text-xs text-[#5a6f80]">{{ workshop.start_time|time:"H:i" }} — {{ workshop.end_time|time:"H:i" }}</span></td>
+                        <td class="px-4 py-4 whitespace-nowrap">
+                            {% if workshop.image %}
+                            <a href="{{ workshop.image.url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#dce3ef] bg-white text-sm font-medium text-[#2f4d75] hover:border-[#4a6fa5] min-h-[40px]">
+                                <i class="bx bx-show" aria-hidden="true"></i> Voir
+                            </a>
+                            {% else %}
+                            <span class="text-xs text-slate-400">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-4 whitespace-nowrap text-right">
+                            <a href="{% url 'approve_poster_valide' workshop.pk %}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4a6fa5] text-white text-sm font-medium hover:bg-[#3d5f8f] transition-colors min-h-[40px]">
+                                <i class="bx bx-check-shield" aria-hidden="true"></i> Examiner
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif total %}
+        <div class="px-6 py-10 text-center">
+            <i class="bx bx-search-alt text-4xl text-[#b0bedb]" aria-hidden="true"></i>
+            <p class="text-sm font-medium text-[#1e293b] mt-2">Aucun atelier ne correspond à ces critères</p>
+            <p class="text-xs text-[#5a6f80] mt-1">Essayez un autre mot-clé ou <a href="{% url 'workshop_validate_poster_admin' %}" class="text-[#4a6fa5] underline">réinitialisez les filtres</a>.</p>
+        </div>
+        {% else %}
+        <div class="px-6 py-10 text-center" role="status">
+            <i class="bx bx-check-circle text-4xl text-emerald-500" aria-hidden="true"></i>
+            <p class="text-sm font-medium text-[#1e293b] mt-2">Aucune affiche en attente de validation</p>
+            <p class="text-xs text-[#5a6f80] mt-1">Les visuels déposés apparaîtront ici dès qu'une équipe communication les ajoutera.</p>
+            <a href="{% url 'workshops_with_poster' %}" class="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl bg-[#4a6fa5] text-white text-sm font-medium hover:bg-[#3d5f8f] min-h-[40px]">Voir le circuit des affiches</a>
+        </div>
+        {% endif %}
+    </div>
+</section>
 {% endblock %}

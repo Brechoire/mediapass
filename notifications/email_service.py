@@ -70,7 +70,7 @@ def send_notification(notification_type, context, extra_recipients=None):
                 recipients.append(r)
 
     if not recipients:
-        logger.info("Aucun destinataire pour : %s", notification_type)
+        logger.warning("Aucun destinataire actif pour : %s", notification_type)
         return False
 
     context.setdefault("site_url", settings.ALLOWED_HOSTS[0] if settings.ALLOWED_HOSTS else "localhost")

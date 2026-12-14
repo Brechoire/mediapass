@@ -1,126 +1,150 @@
 {% extends 'base_new.html' %}
-{% load static %}
 
-{% block title %}Approuver la réservation {{ workshop.name }}{% endblock %}
+{% block title %}Examiner l'affiche — {{ workshop.name }} | {{ block.super }}{% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-gray-50 py-8">
-    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <!-- Header -->
-        <div class="bg-white border border-gray-200 rounded-xl shadow-sm mb-6">
-            <div class="px-6 py-4 border-b border-gray-200 flex items-center gap-3">
-                <div class="p-2 bg-indigo-100 rounded-lg">
-                    <i class="bx bx-check-circle text-xl text-indigo-600"></i>
-                </div>
-                <h1 class="text-xl font-semibold text-gray-900">Approuver l'affiche</h1>
+<div class="bg-white border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <nav aria-label="Fil d’Ariane" class="text-xs text-slate-500 mb-2">
+            <a href="{% url 'workshop_list' %}" class="hover:text-[#4a6fa5]">Ateliers</a>
+            <span aria-hidden="true" class="mx-1">/</span>
+            <a href="{% url 'workshop_validate_poster_admin' %}" class="hover:text-[#4a6fa5]">Validation des affiches</a>
+            <span aria-hidden="true" class="mx-1">/</span>
+            <span aria-current="page" class="text-slate-700 font-medium truncate">{{ workshop.name }}</span>
+        </nav>
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+            <div class="min-w-0">
+                <h1 class="text-2xl font-bold text-slate-900">Examiner l'affiche</h1>
+                <p class="text-sm text-slate-600 mt-1 truncate">{{ workshop.name }} · {{ workshop.location.name }} · {{ workshop.date|date:"d/m/Y" }}</p>
+                {% if queue_position %}
+                <p class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e8eef7] text-[#2f4d75] text-xs font-medium">
+                    <i class="bx bx-hourglass" aria-hidden="true"></i> Affiche {{ queue_position }} sur {{ queue_total }} en attente
+                </p>
+                {% elif queue_total %}
+                <p class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">
+                    <i class="bx bx-info-circle" aria-hidden="true"></i> {{ queue_total }} affiche{{ queue_total|pluralize }} encore en attente
+                </p>
+                {% endif %}
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                {% if previous_pk %}
+                <a href="{% url 'approve_poster_valide' previous_pk %}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 min-h-[40px]" title="Affiche précédente dans la file">
+                    <i class="bx bx-chevron-left" aria-hidden="true"></i> Précédente
+                </a>
+                {% else %}
+                <span aria-disabled="true" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium text-slate-400 min-h-[40px]">
+                    <i class="bx bx-chevron-left" aria-hidden="true"></i> Précédente
+                </span>
+                {% endif %}
+                {% if next_pk %}
+                <a href="{% url 'approve_poster_valide' next_pk %}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 min-h-[40px]" title="Affiche suivante dans la file">
+                    Suivante <i class="bx bx-chevron-right" aria-hidden="true"></i>
+                </a>
+                {% else %}
+                <span aria-disabled="true" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm font-medium text-slate-400 min-h-[40px]">
+                    Suivante <i class="bx bx-chevron-right" aria-hidden="true"></i>
+                </span>
+                {% endif %}
+                <a href="{% url 'workshop_validate_poster_admin' %}" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 min-h-[40px]">
+                    <i class="bx bx-list-ul" aria-hidden="true"></i> Retour à la file
+                </a>
             </div>
         </div>
 
-        <!-- Workshop Details -->
-        <div class="bg-white border border-gray-200 rounded-xl shadow-sm mb-6">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <h2 class="text-lg font-semibold text-gray-900">Détails de l'atelier</h2>
+        {% if messages %}
+        <div class="mt-4 space-y-2" role="alert">
+            {% for message in messages %}
+            <p class="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{{ message }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-[#dce3ef] shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#dce3ef] flex flex-wrap items-center gap-3 justify-between">
+                <h2 class="font-semibold text-[#1e293b] text-base"><i class="bx bx-image mr-1.5 text-[#4a6fa5]" aria-hidden="true"></i> Aperçu de l'affiche</h2>
+                {% if workshop.image %}
+                <a href="{{ workshop.image.url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#dce3ef] bg-white text-sm font-medium text-[#2f4d75] hover:border-[#4a6fa5] min-h-[40px]">
+                    <i class="bx bx-expand" aria-hidden="true"></i> Voir en grand
+                </a>
+                {% endif %}
             </div>
-            <div class="p-6">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="space-y-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Nom de l'atelier</label>
-                            <p class="text-sm text-gray-900">{{ workshop.name }}</p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Lieu</label>
-                            <p class="text-sm text-gray-900">{{ workshop.location.name }}</p>
-                        </div>
+            <div class="p-6 bg-[#f8f9fc]">
+                {% if workshop.image %}
+                <img src="{{ workshop.image.url }}" alt="Affiche déposée pour l'atelier {{ workshop.name }}" class="mx-auto max-h-[70vh] w-auto rounded-xl border border-[#dce3ef] object-contain bg-white" />
+                {% else %}
+                <div class="border border-dashed border-[#b0bedb] rounded-xl p-10 text-center" role="status">
+                    <i class="bx bx-image-alt text-4xl text-[#b0bedb]" aria-hidden="true"></i>
+                    <p class="text-sm font-medium text-[#1e293b] mt-2">Aucun visuel déposé pour cet atelier</p>
+                    <p class="text-xs text-[#5a6f80] mt-1">Retournez à la file pour traiter une autre affiche.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="space-y-6">
+            <div class="bg-white rounded-2xl border border-[#dce3ef] shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-[#dce3ef]">
+                    <h2 class="font-semibold text-[#1e293b] text-base"><i class="bx bx-calendar-event mr-1.5 text-[#4a6fa5]" aria-hidden="true"></i> Détails de l'atelier</h2>
+                </div>
+                <dl class="px-6 py-4 space-y-3 text-sm">
+                    <div>
+                        <dt class="text-xs font-medium text-[#5a6f80]">Atelier</dt>
+                        <dd class="text-[#1e293b] font-medium">{{ workshop.name }}</dd>
                     </div>
-                    <div class="space-y-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Date de début</label>
-                            <p class="text-sm text-gray-900">{{ workshop.date|date:'d/m/Y' }} - {{ workshop.start_time }}</p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Date de fin</label>
-                            <p class="text-sm text-gray-900">{{ workshop.date_end|date:'d/m/Y' }} - {{ workshop.end_time }}</p>
-                        </div>
+                    <div>
+                        <dt class="text-xs font-medium text-[#5a6f80]">Lieu</dt>
+                        <dd class="text-[#1e293b]">{{ workshop.location.name }}</dd>
                     </div>
-                </div>
+                    <div>
+                        <dt class="text-xs font-medium text-[#5a6f80]">Date</dt>
+                        <dd class="text-[#1e293b]">{{ workshop.date|date:"d/m/Y" }}{% if workshop.date_end %} — {{ workshop.date_end|date:"d/m/Y" }}{% endif %} · {{ workshop.start_time|time:"H:i" }} — {{ workshop.end_time|time:"H:i" }}</dd>
+                    </div>
+                    {% if workshop.description_poster_valide %}
+                    <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">
+                        <dt class="text-xs font-medium text-amber-800">Motif du refus précédent</dt>
+                        <dd class="text-amber-900 text-[13px] mt-0.5">{{ workshop.description_poster_valide }}</dd>
+                    </div>
+                    {% endif %}
+                </dl>
             </div>
-        </div>
 
-        <!-- Poster Preview -->
-        <div class="bg-white border border-gray-200 rounded-xl shadow-sm mb-6">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <h2 class="text-lg font-semibold text-gray-900">Aperçu de l'affiche</h2>
-            </div>
-            <div class="p-6">
-                <div class="text-center">
-                    <a href="{{ workshop.image.url }}" target="_blank" 
-                       class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition-colors">
-                        <i class="bx bx-show"></i>
-                        Voir l'affiche
-                    </a>
+            <div class="bg-white rounded-2xl border border-[#dce3ef] shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-[#dce3ef]">
+                    <h2 class="font-semibold text-[#1e293b] text-base"><i class="bx bx-check-shield mr-1.5 text-[#4a6fa5]" aria-hidden="true"></i> Décision</h2>
                 </div>
-            </div>
-        </div>
-
-        <!-- Action Form -->
-        <div class="bg-white border border-gray-200 rounded-xl shadow-sm">
-            <div class="px-6 py-4 border-b border-gray-200">
-                <h2 class="text-lg font-semibold text-gray-900">Actions</h2>
-            </div>
-            <div class="p-6">
-                <form method="POST" class="space-y-6">
-                    {% csrf_token %}
-                    
-                    <!-- Form Fields -->
-                    <div class="space-y-4">
+                <div class="p-6">
+                    <form method="post" class="space-y-4">
+                        {% csrf_token %}
                         {% for field in form %}
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-2" for="{{ field.id_for_label }}">
-                                    {{ field.label }}
-                                </label>
-                                {% if field.field.widget.input_type == 'textarea' %}
-                                    <textarea name="{{ field.name }}" id="{{ field.id_for_label }}" 
-                                              class="tw-input w-full text-sm" rows="4" 
-                                              placeholder="Entrez votre commentaire...">{{ field.value|default:'' }}</textarea>
-                                {% else %}
-                                    <input type="{{ field.field.widget.input_type }}" 
-                                           name="{{ field.name }}" 
-                                           id="{{ field.id_for_label }}" 
-                                           value="{{ field.value|default:'' }}"
-                                           class="tw-input w-full text-sm">
-                                {% endif %}
-                                {% if field.errors %}
-                                    {% for error in field.errors %}
-                                        <p class="mt-1 text-sm text-red-600">{{ error }}</p>
-                                    {% endfor %}
-                                {% endif %}
-                            </div>
+                        <div>
+                            <label class="block text-xs font-medium text-[#5a6f80] mb-1" for="{{ field.id_for_label }}">
+                                {{ field.label }}{% if field.field.required %} <span class="text-[#d46a78]" aria-hidden="true">*</span><span class="sr-only">(requis)</span>{% endif %}
+                            </label>
+                            <textarea name="{{ field.name }}" id="{{ field.id_for_label }}" rows="4" placeholder="Ex. : logo illisible en bas à droite…" class="w-full bg-white border border-[#dce3ef] rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4a6fa5]/30 focus:border-[#4a6fa5]">{% if field.value %}{{ field.value }}{% endif %}</textarea>
+                            <p class="text-xs text-[#5a6f80] mt-1">Transmis à l'équipe communication en cas de refus.</p>
+                            {% if field.errors %}
+                            {% for error in field.errors %}
+                            <p class="mt-1 text-sm text-red-600">{{ error }}</p>
+                            {% endfor %}
+                            {% endif %}
+                        </div>
                         {% endfor %}
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div class="flex flex-col sm:flex-row gap-3">
-                        <button type="submit" name="approve" value="approve" 
-                                class="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 text-white font-medium rounded-lg hover:bg-emerald-700 transition-colors">
-                            <i class="bx bx-check"></i>
-                            Approuver
-                        </button>
-                        <button type="submit" name="reject" value="reject" 
-                                onclick="return confirm('Êtes-vous sûr de vouloir refuser l\'affiche ?');"
-                                class="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 bg-red-600 text-white font-medium rounded-lg hover:bg-red-700 transition-colors">
-                            <i class="bx bx-x"></i>
-                            Refuser
-                        </button>
-                        <a href="{% url 'workshop_validate_poster_admin' %}" 
-                           class="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3 text-gray-700 bg-white border border-gray-300 font-medium rounded-lg hover:bg-gray-50 transition-colors">
-                            <i class="bx bx-arrow-back"></i>
-                            Annuler
-                        </a>
-                    </div>
-                </form>
+                        <div class="flex flex-col gap-2 pt-1">
+                            <button type="submit" name="approve" value="approve" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 transition-colors min-h-[44px]">
+                                <i class="bx bx-check" aria-hidden="true"></i> Approuver l'affiche
+                            </button>
+                            <button type="submit" name="reject" value="reject" onclick="return confirm('Refuser cette affiche ? Le commentaire sera transmis à l\u2019équipe communication.');" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-red-300 text-red-700 text-sm font-medium hover:bg-red-50 transition-colors min-h-[44px]">
+                                <i class="bx bx-x" aria-hidden="true"></i> Refuser l'affiche
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
-</div>
+</section>
 {% endblock %}

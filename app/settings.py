@@ -102,6 +102,7 @@ TEMPLATES = [
                 "shop.context_processors.count_pending_structures",
                 "shop.context_processors.category_list_context",
                 "workshop.context_processors.pending_posters_count",
+                "workshop.context_processors.pending_poster_validations_count",
                 "accounts.context_processors.library_profiles_context",
             ],
         },

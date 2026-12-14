@@ -20,11 +20,23 @@ def is_superuser(user):
 
 @user_passes_test(is_superuser)
 def email_admin(request):
-    templates = EmailTemplate.objects.all().order_by("notification_type")
+    templates = list(EmailTemplate.objects.all().order_by("notification_type"))
     recipients = NotificationRecipient.objects.select_related().all().order_by("-created_at")
+    types_with_recipients = set(
+        NotificationRecipient.objects.filter(is_active=True).values_list(
+            "notification_type", flat=True
+        )
+    )
+    missing_recipients = [
+        template
+        for template in templates
+        if template.is_active
+        and template.notification_type not in types_with_recipients
+    ]
     return render(request, "notifications/email_admin.html", {
         "templates": templates,
         "recipients": recipients,
+        "missing_recipients": missing_recipients,
     })
 
 
@@ -102,9 +114,11 @@ def _send_test_email(request, template):
 
 @user_passes_test(is_superuser)
 def recipient_add(request):
+    selected_type = request.GET.get("notification_type", "")
     if request.method == "POST":
         email = request.POST.get("email", "").strip()
         notification_type = request.POST.get("notification_type", "").strip()
+        selected_type = notification_type
         is_active = request.POST.get("is_active") == "on"
         if email and notification_type:
             _, created = NotificationRecipient.objects.get_or_create(
@@ -119,18 +133,23 @@ def recipient_add(request):
             return redirect("notifications:email_admin")
         else:
             messages.error(request, "L'email et le type sont obligatoires.")
+    if selected_type not in dict(EmailTemplate.NOTIFICATION_TYPES):
+        selected_type = ""
     return render(request, "notifications/recipient_form.html", {
         "recipient": None,
         "types": EmailTemplate.NOTIFICATION_TYPES,
+        "selected_type": selected_type,
     })
 
 
 @user_passes_test(is_superuser)
 def recipient_edit(request, pk):
     recipient = get_object_or_404(NotificationRecipient, pk=pk)
+    selected_type = recipient.notification_type
     if request.method == "POST":
         email = request.POST.get("email", "").strip()
         notification_type = request.POST.get("notification_type", "").strip()
+        selected_type = notification_type
         is_active = request.POST.get("is_active") == "on"
         if email and notification_type:
             recipient.email = email
@@ -141,9 +160,12 @@ def recipient_edit(request, pk):
             return redirect("notifications:email_admin")
         else:
             messages.error(request, "L'email et le type sont obligatoires.")
+    if selected_type not in dict(EmailTemplate.NOTIFICATION_TYPES):
+        selected_type = recipient.notification_type
     return render(request, "notifications/recipient_form.html", {
         "recipient": recipient,
         "types": EmailTemplate.NOTIFICATION_TYPES,
+        "selected_type": selected_type,
     })
 
 

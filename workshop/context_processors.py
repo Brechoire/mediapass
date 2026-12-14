@@ -27,3 +27,29 @@ def pending_posters_count(request):
         .count()
     )
     return {"pending_posters_count": count}
+
+
+def pending_poster_validations_count(request):
+    """Expose le nombre d'affiches déposées en attente de validation.
+
+    Même définition que ``workshop_list_validate_poster_admin`` :
+    ateliers avec ``poster_required=True``, ``poster_valide=False``
+    et un visuel déposé (``HAS_IMAGE_Q``).
+
+    Retourne 0 pour les anonymes et les non-superusers, le lien
+    « Validation d'affiche » n'existant que dans la zone
+    Administration superadmin, afin d'éviter une requête inutile.
+    """
+    if not request.user.is_authenticated:
+        return {"pending_poster_validations_count": 0}
+    if not request.user.is_superuser:
+        return {"pending_poster_validations_count": 0}
+    from .models import Workshop
+    from .services import HAS_IMAGE_Q
+
+    count = (
+        Workshop.objects.filter(poster_required=True, poster_valide=False)
+        .filter(HAS_IMAGE_Q)
+        .count()
+    )
+    return {"pending_poster_validations_count": count}

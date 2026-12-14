@@ -322,3 +322,91 @@ class PosterRequestEmailTests(TestCase):
         html = email.alternatives[0][0]
         self.assertNotIn("<script>alert(1)</script>", html)
         self.assertIn("&lt;script&gt;", html)
+
+
+class PosterRecipientsMigrationTests(TestCase):
+    """Vérifie que les destinataires des notifications d'affiches existent."""
+
+    COMMUNICATION_EMAIL = "c.labroche@cc-sudavesnois.fr"
+    VALIDATION_EMAIL = "numerique.ccsa@gmail.com"
+
+    def test_communication_recipients_for_poster_workflow(self):
+        for notification_type in (
+            "poster_request",
+            "poster_validated",
+            "poster_rejected",
+        ):
+            self.assertTrue(
+                NotificationRecipient.objects.filter(
+                    email=self.COMMUNICATION_EMAIL,
+                    notification_type=notification_type,
+                    is_active=True,
+                ).exists(),
+                f"Destinataire communication manquant : {notification_type}",
+            )
+
+    def test_validation_recipient_for_poster_upload(self):
+        self.assertTrue(
+            NotificationRecipient.objects.filter(
+                email=self.VALIDATION_EMAIL,
+                notification_type="poster_image_uploaded",
+                is_active=True,
+            ).exists(),
+            "Destinataire de validation manquant pour poster_image_uploaded",
+        )
+
+
+class MissingRecipientNotificationTests(TestCase):
+    """Un type sans destinataire doit échouer visiblement, sans envoi."""
+
+    def test_no_recipient_returns_false_and_logs_warning(self):
+        NotificationRecipient.objects.filter(
+            notification_type="poster_request"
+        ).delete()
+        with self.assertLogs("notifications.email_service", level="WARNING") as logs:
+            sent = send_notification("poster_request", {"workshop": None})
+        self.assertFalse(sent)
+        self.assertTrue(
+            any("Aucun destinataire actif" in line for line in logs.output),
+            logs.output,
+        )
+
+
+class EmailAdminMissingRecipientTests(TestCase):
+    """La page de gestion des emails signale les types sans destinataire."""
+
+    def setUp(self):
+        self.superuser = User.objects.create_superuser(
+            username="email_admin_missing",
+            password="pass",
+            email="admin@test.com",
+        )
+        self.client.login(username="email_admin_missing", password="pass")
+
+    def test_missing_recipient_is_listed(self):
+        NotificationRecipient.objects.filter(
+            notification_type="poster_request"
+        ).update(is_active=False)
+        response = self.client.get(reverse("notifications:email_admin"))
+        self.assertEqual(response.status_code, 200)
+        missing_types = [
+            template.notification_type
+            for template in response.context["missing_recipients"]
+        ]
+        self.assertIn("poster_request", missing_types)
+
+    def test_configured_recipient_is_not_listed(self):
+        NotificationRecipient.objects.filter(
+            notification_type="poster_request"
+        ).update(is_active=False)
+        NotificationRecipient.objects.update_or_create(
+            email="communication@example.com",
+            notification_type="poster_request",
+            defaults={"is_active": True},
+        )
+        response = self.client.get(reverse("notifications:email_admin"))
+        missing_types = [
+            template.notification_type
+            for template in response.context["missing_recipients"]
+        ]
+        self.assertNotIn("poster_request", missing_types)

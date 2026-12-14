@@ -32,6 +32,26 @@
     </div>
     {% endif %}
 
+    {% if missing_recipients %}
+    <div class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div class="flex items-start gap-3">
+            <i class="bx bx-error-circle mt-0.5 text-xl text-amber-600"></i>
+            <div>
+                <p class="font-semibold">Notifications sans destinataire</p>
+                <p class="mt-1 text-amber-800">Ces types sont actifs mais aucun destinataire actif n'est configuré. Les emails correspondants ne seront pas envoyés.</p>
+                <ul class="mt-2 space-y-1 list-disc pl-5">
+                    {% for tpl in missing_recipients %}
+                    <li>
+                        {{ tpl.get_notification_type_display }} —
+                        <a href="{% url 'notifications:recipient_add' %}?notification_type={{ tpl.notification_type }}" class="font-medium underline hover:no-underline">ajouter un destinataire</a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 space-y-6">
             <div class="bg-white rounded-2xl border border-[#dce3ef] shadow-sm overflow-hidden">
