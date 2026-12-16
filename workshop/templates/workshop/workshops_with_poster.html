@@ -33,7 +33,7 @@
         {% if total_required %}
         <div class="mt-6 max-w-3xl rounded-xl bg-white/10 border border-white/15 px-4 py-3">
             <div class="flex items-center justify-between gap-3 text-sm">
-                <p class="text-white font-medium">{{ total_deposees }} / {{ total_required }} affiches déposées{% if total_validees %} · {{ total_validees }} validée{{ total_validees|pluralize:"s" }}{% endif %}</p>
+                <p class="text-white font-medium">{{ total_requested }} à réaliser · {{ total_deposees }} / {{ total_required }} affiches déposées{% if total_validees %} · {{ total_validees }} validée{{ total_validees|pluralize:"s" }}{% endif %}</p>
                 <p class="text-white/70 text-xs font-semibold">{{ progress_percent }} %</p>
             </div>
             <div class="mt-2 h-2 rounded-full bg-white/20 overflow-hidden" role="progressbar" aria-valuenow="{{ progress_percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Progression des affiches">
@@ -148,13 +148,15 @@
                 <a href="?statut=all{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if tri %}&amp;tri={{ tri }}{% endif %}"
                    class="px-3 py-1.5 text-sm font-medium rounded-full transition-all {% if statut == 'all' %}bg-[#4a6fa5] text-white{% else %}bg-[#f8f9fc] text-[#7a8fa0] hover:bg-[#e8eef7]{% endif %}">Tous</a>
                 <a href="?statut=without-poster{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if tri %}&amp;tri={{ tri }}{% endif %}"
-                   class="px-3 py-1.5 text-sm font-medium rounded-full transition-all {% if statut == 'without-poster' %}bg-amber-600 text-white{% else %}bg-[#f8f9fc] text-[#7a8fa0] hover:bg-[#e8eef7]{% endif %}">À traiter (sans visuel)</a>
+                   class="px-3 py-1.5 text-sm font-medium rounded-full transition-all {% if statut == 'without-poster' %}bg-amber-600 text-white{% else %}bg-[#f8f9fc] text-[#7a8fa0] hover:bg-[#e8eef7]{% endif %}">À réaliser ({{ total_requested }})</a>
                 <a href="?statut=with-poster{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if tri %}&amp;tri={{ tri }}{% endif %}"
                    class="px-3 py-1.5 text-sm font-medium rounded-full transition-all {% if statut == 'with-poster' %}bg-emerald-600 text-white{% else %}bg-[#f8f9fc] text-[#7a8fa0] hover:bg-[#e8eef7]{% endif %}">Déposées</a>
                 <a href="?statut=toreview{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if tri %}&amp;tri={{ tri }}{% endif %}"
-                   class="px-3 py-1.5 text-sm font-medium rounded-full transition-all {% if statut == 'toreview' %}bg-sky-600 text-white{% else %}bg-[#f8f9fc] text-[#7a8fa0] hover:bg-[#e8eef7]{% endif %}">À valider</a>
+                   class="px-3 py-1.5 text-sm font-medium rounded-full transition-all {% if statut == 'toreview' %}bg-sky-600 text-white{% else %}bg-[#f8f9fc] text-[#7a8fa0] hover:bg-[#e8eef7]{% endif %}">À valider ({{ total_pending }})</a>
+                <a href="?statut=rejected{% if q %}&amp;q={{ q|urlencode }}{% endif %}&amp;tri={{ tri }}"
+                   class="px-3 py-1.5 text-sm font-medium rounded-full {% if statut == 'rejected' %}bg-red-700 text-white{% else %}bg-red-50 text-red-800{% endif %}">Refusées ({{ total_rejected }})</a>
                 <a href="?statut=validated{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if tri %}&amp;tri={{ tri }}{% endif %}"
-                   class="px-3 py-1.5 text-sm font-medium rounded-full transition-all {% if statut == 'validated' %}bg-emerald-700 text-white{% else %}bg-[#f8f9fc] text-[#7a8fa0] hover:bg-[#e8eef7]{% endif %}">Validées</a>
+                   class="px-3 py-1.5 text-sm font-medium rounded-full transition-all {% if statut == 'validated' %}bg-emerald-700 text-white{% else %}bg-[#f8f9fc] text-[#7a8fa0] hover:bg-[#e8eef7]{% endif %}">Validées ({{ total_validated }})</a>
                 {% if q or statut != 'all' or tri != 'date-desc' %}
                 <a href="{% url 'workshops_with_poster' %}" class="px-3 py-1.5 text-sm font-medium rounded-full bg-white border border-[#dce3ef] text-[#7a8fa0] hover:text-[#1e293b]">Réinitialiser</a>
                 {% endif %}
@@ -186,6 +188,8 @@
                         <i class="bx bx-check-shield"></i> Validée
                     </span>
                 </div>
+                {% elif workshop.description_poster_valide %}
+                <span class="absolute top-3 right-3 rounded-full bg-red-100 text-red-800 text-xs px-2 py-1">Refusée · à corriger</span>
                 {% elif workshop.image %}
                 <div class="absolute top-3 right-3 z-10">
                     <span class="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium bg-sky-100 text-sky-700 rounded-full border border-sky-200">
@@ -282,6 +286,8 @@
                         <td class="px-5 py-4 text-center">
                             {% if workshop.poster_valide %}
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-700 rounded-full"><i class="bx bx-check-shield"></i> Validée</span>
+                            {% elif workshop.description_poster_valide %}
+                            <span class="rounded-full bg-red-100 text-red-800 text-xs px-2 py-1">Refusée · à corriger</span>
                             {% elif workshop.image %}
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-sky-100 text-sky-700 rounded-full"><i class="bx bx-hourglass"></i> En validation</span>
                             {% else %}

@@ -402,6 +402,28 @@ class PosterRecipientsMigrationTests(TestCase):
         self.assertTrue(template.body_html.endswith("</p></body>"))
 
 
+class PosterEmailUpgradeTests(TestCase):
+    def test_upgrade_custom_and_standard_bodies(self):
+        migration = import_module("notifications.migrations.0014_poster_emails")
+        templates = EmailTemplate.objects
+        templates.filter(notification_type="poster_request").update(
+            subject="Sujet personnalisé", body_html="<body>Contenu personnel</body>",
+            is_active=False,
+        )
+        for kind in ("poster_rejected", "poster_image_uploaded"):
+            templates.filter(notification_type=kind).update(body_html=migration.OLD[kind])
+        for _ in range(2):
+            migration.update_templates(apps, connection.schema_editor())
+        request = templates.get(notification_type="poster_request")
+        self.assertFalse(request.is_active)
+        self.assertEqual(request.subject, "Sujet personnalisé")
+        self.assertIn("Contenu personnel", request.body_html)
+        self.assertEqual(request.body_html.count('href="{{ poster_upload_url }}"'), 1)
+        self.assertIn("reference_url", request.body_html)
+        for kind in ("poster_rejected", "poster_image_uploaded"):
+            self.assertEqual(templates.get(notification_type=kind).body_html, migration.NEW[kind])
+
+
 class MissingRecipientNotificationTests(TestCase):
     """Un type sans destinataire doit échouer visiblement, sans envoi."""
 

@@ -20,6 +20,10 @@ from django.db.models.functions import Coalesce
 HAS_IMAGE_Q = ~Q(image="") & Q(image__isnull=False)
 NO_IMAGE_Q = Q(image__isnull=True) | Q(image="")
 
+NO_REASON_Q = Q(description_poster_valide="") | Q(description_poster_valide__isnull=True)
+PENDING_POSTER_Q = HAS_IMAGE_Q & ~Q(poster_valide=True) & NO_REASON_Q
+REJECTED_POSTER_Q = HAS_IMAGE_Q & ~Q(poster_valide=True) & ~NO_REASON_Q
+
 
 def clean_filename(filename):
     """Nettoie le nom de fichier en remplaçant les caractères spéciaux.
@@ -150,56 +154,31 @@ def notify_poster_request(workshop):
     """Demande une affiche à l'équipe communication."""
     from notifications.email_service import send_notification
 
-    send_notification("poster_request", {"workshop": workshop})
+    return send_notification("poster_request", {"workshop": workshop})
 
 
 def notify_poster_image_uploaded(workshop):
     """Alerte les validateurs qu'une affiche attend validation."""
     from notifications.email_service import send_notification
 
-    send_notification("poster_image_uploaded", {"workshop": workshop})
+    return send_notification("poster_image_uploaded", {"workshop": workshop})
 
 
 def notify_poster_validated(workshop):
     """Informe que l'affiche de l'atelier a été validée."""
     from notifications.email_service import send_notification
 
-    send_notification("poster_validated", {"workshop": workshop})
+    return send_notification("poster_validated", {"workshop": workshop})
 
 
 def notify_poster_rejected(workshop, comment=""):
     """Informe que l'affiche a été refusée, avec le motif éventuel."""
     from notifications.email_service import send_notification
 
-    send_notification(
+    return send_notification(
         "poster_rejected",
         {"workshop": workshop, "comment": comment},
     )
-
-
-def notify_poster_workflow(workshop, *, was_poster_required, new_image=False):
-    """Envoie la notification d'affiche adaptée après création/modification.
-
-    Règles :
-    - une nouvelle image sur une affiche requise déclenche l'alerte de
-      validation ;
-    - l'activation de la demande d'affiche avec une image déjà présente
-      déclenche aussi l'alerte de validation ;
-    - l'activation de la demande sans image envoie la demande à la
-      communication ;
-    - une modification sans changement d'état ni nouvelle image n'envoie rien.
-    """
-    if not workshop.poster_required:
-        return
-    if new_image:
-        notify_poster_image_uploaded(workshop)
-        return
-    if was_poster_required:
-        return
-    if workshop.image and not workshop.poster_valide:
-        notify_poster_image_uploaded(workshop)
-    elif not workshop.image:
-        notify_poster_request(workshop)
 
 
 def get_presence_by_group(workshops):

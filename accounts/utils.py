@@ -29,3 +29,14 @@ def is_staff_or_superuser_or_in_comm_group(user):
     """Vérifie si l'utilisateur est staff, superuser ou dans le groupe communication."""
     is_comm = user.groups.filter(name="communication").exists()
     return user.is_staff or user.is_superuser or is_comm
+
+
+def has_group(user, group_name, *, refresh=False):
+    """Partage les groupes du compte courant entre la vue et le menu."""
+    if not user.is_authenticated:
+        return False
+    cache = getattr(user, "_group_names_cache", None)
+    if refresh or cache is None:
+        cache = frozenset(user.groups.values_list("name", flat=True))
+        user._group_names_cache = cache
+    return group_name in cache

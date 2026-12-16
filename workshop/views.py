@@ -7,6 +7,7 @@ leurs lieux, et leurs affiches.
 import calendar
 import csv
 import json
+import logging
 from collections import defaultdict
 from datetime import date
 from urllib.parse import urlencode
@@ -88,7 +89,8 @@ from .services import (
     notify_poster_image_uploaded,
     notify_poster_validated,
     notify_poster_rejected,
-    notify_poster_workflow,
+    PENDING_POSTER_Q,
+    REJECTED_POSTER_Q,
     WEEKDAY_LABELS,
     SLOT_LABELS,
 )
@@ -1507,6 +1509,29 @@ def _workshop_create_initial(request):
     return initial
 
 
+def _notify_after_commit(request, workshop, notify, **kwargs):
+    """L'atelier reste enregistré même si le serveur de messagerie échoue."""
+    logger = logging.getLogger(__name__)
+
+    def send():
+        try:
+            if notify(workshop, **kwargs):
+                return
+        except Exception:
+            logger.exception("Erreur de notification pour l'atelier %s", workshop.pk)
+        else:
+            logger.warning("Échec d’envoi pour l’atelier %s", workshop.pk)
+        messages.warning(request, "Enregistrement effectué, mais le mail n’a pas pu être envoyé.")
+
+    transaction.on_commit(send)
+
+
+def _request_poster(request, workshop):
+    from .services import notify_poster_request
+
+    _notify_after_commit(request, workshop, notify_poster_request)
+
+
 # Ajout d'un atelier
 @login_required(login_url="login")
 @user_passes_test(is_staff_or_superuser)
@@ -1525,7 +1550,6 @@ def workshop_create(request):
         form = WorkshopForm(request.POST, request.FILES)
         if form.is_valid():
             submitted_name = form.cleaned_data.get("name", "")
-            new_image = bool(request.FILES.get("image"))
             if form.has_recurrence():
                 workshops = form.save_series(user=request.user)
                 workshop = workshops[0]
@@ -1541,13 +1565,7 @@ def workshop_create(request):
                         f"Nom existant réutilisé : « {workshop.name} ».",
                     )
                 if workshop.poster_required:
-                    transaction.on_commit(
-                        lambda: notify_poster_workflow(
-                            workshop,
-                            was_poster_required=False,
-                            new_image=new_image,
-                        )
-                    )
+                    _request_poster(request, workshop)
                 return redirect("workshop_list")
 
             workshop = form.save(user=request.user)
@@ -1559,13 +1577,7 @@ def workshop_create(request):
                 )
 
             if workshop.poster_required:
-                transaction.on_commit(
-                    lambda: notify_poster_workflow(
-                        workshop,
-                        was_poster_required=False,
-                        new_image=new_image,
-                    )
-                )
+                _request_poster(request, workshop)
 
             if request.POST.get("save_and_add"):
                 query = urlencode(
@@ -1644,7 +1656,6 @@ def workshop_update(request, pk):
         form = WorkshopForm(request.POST, request.FILES, instance=workshop)
         if form.is_valid():
             submitted_name = form.cleaned_data.get("name", "")
-            new_image = bool(request.FILES.get("image"))
             workshop = form.save(user=request.user)
             messages.success(request, "L'atelier a été mis à jour avec succès.")
             if submitted_name != workshop.name:
@@ -1653,19 +1664,8 @@ def workshop_update(request, pk):
                     f"Nom existant réutilisé : « {workshop.name} ».",
                 )
 
-            if new_image and workshop.poster_required and workshop.poster_valide:
-                # Une nouvelle affiche doit repasser en validation.
-                workshop.poster_valide = False
-                workshop.save(update_fields=["poster_valide"])
-
-            if workshop.poster_required:
-                transaction.on_commit(
-                    lambda: notify_poster_workflow(
-                        workshop,
-                        was_poster_required=was_poster_required,
-                        new_image=new_image,
-                    )
-                )
+            if workshop.poster_required and not was_poster_required:
+                _request_poster(request, workshop)
 
             return redirect("workshop_list")
     else:
@@ -1753,25 +1753,16 @@ def workshop_valide_poster(request, pk):
         if form.is_valid():
             form.instance.updated_by = request.user
             new_image = request.FILES.get("image")
+            if new_image or form.cleaned_data.get("DELETE"):
+                form.instance.poster_valide = False
+                form.instance.description_poster_valide = None
+                form.instance.poster_required = True
             workshop = form.save()
-            messages.success(
-                request, "L'affiche a été ajoutée ou modifiée avec succès."
-            )
-
             if new_image:
-                # Une nouvelle affiche (ou un remplacement) repasse en
-                # validation, même si l'ancienne était déjà validée.
-                workshop.poster_valide = False
-                workshop.poster_required = True
-                workshop.save(update_fields=["poster_valide", "poster_required"])
-                transaction.on_commit(
-                    lambda: notify_poster_image_uploaded(workshop)
-                )
-            else:
-                # L'affiche reste requise tant qu'elle n'est pas validée
-                # par l'administrateur (la diffusion n'est plus gérée ici).
-                workshop.poster_required = not workshop.poster_valide
-                workshop.save(update_fields=["poster_required"])
+                messages.success(request, "L’affiche a été déposée.")
+                _notify_after_commit(request, workshop, notify_poster_image_uploaded)
+            elif form.cleaned_data.get("DELETE"):
+                messages.success(request, "L’affiche a été supprimée.")
 
     context = {
         "form": form,
@@ -1850,6 +1841,7 @@ def workshops_with_poster(request):
         "required",
         "validated",
         "toreview",
+        "rejected",
     }:
         statut = "all"
     if tri not in {"date", "date-desc", "name", "lieu"}:
@@ -1860,9 +1852,16 @@ def workshops_with_poster(request):
     )
 
     # Compteurs globaux (hors filtres) pour la barre de progression.
-    total_required = base_qs.count()
-    total_deposees = base_qs.filter(HAS_IMAGE_Q).count()
-    total_validees = base_qs.filter(poster_valide=True).count()
+    counts = base_qs.aggregate(
+        total_required=Count("pk"),
+        total_requested=Count("pk", filter=NO_IMAGE_Q),
+        total_pending=Count("pk", filter=PENDING_POSTER_Q),
+        total_rejected=Count("pk", filter=REJECTED_POSTER_Q),
+        total_validated=Count("pk", filter=HAS_IMAGE_Q & Q(poster_valide=True)),
+    )
+    total_required = counts["total_required"]
+    total_deposees = total_required - counts["total_requested"]
+    total_validees = counts["total_validated"]
     progress_percent = (
         round(total_deposees / total_required * 100) if total_required else 0
     )
@@ -1881,11 +1880,14 @@ def workshops_with_poster(request):
     elif statut in {"without-poster", "required"}:
         workshops_qs = workshops_qs.none()
     elif statut == "validated":
-        demandes_qs = demandes_qs.filter(poster_valide=True)
+        demandes_qs = demandes_qs.none()
         workshops_qs = workshops_qs.filter(poster_valide=True)
     elif statut == "toreview":
         demandes_qs = demandes_qs.none()
-        workshops_qs = workshops_qs.filter(poster_valide=False)
+        workshops_qs = workshops_qs.filter(PENDING_POSTER_Q)
+    elif statut == "rejected":
+        demandes_qs = demandes_qs.none()
+        workshops_qs = workshops_qs.filter(REJECTED_POSTER_Q)
 
     if tri == "date-desc":
         ordering = ("-date", "start_time")
@@ -1922,7 +1924,7 @@ def workshops_with_poster(request):
         "statut": statut,
         "tri": tri,
         "querystring": querystring,
-        "total_required": total_required,
+        **counts,
         "total_deposees": total_deposees,
         "total_validees": total_validees,
         "progress_percent": progress_percent,
@@ -1980,7 +1982,9 @@ def workshop_delete_image(request, pk):
 
     if request.method == "POST":
         if workshop.image:
-            workshop.image.delete()
+            workshop.image.delete(save=False)
+            workshop.poster_valide = False
+            workshop.description_poster_valide = None
         workshop.updated_by = request.user
         workshop.save()
         messages.success(request, "L'image de l'atelier a été supprimée.")
@@ -2268,8 +2272,7 @@ def workshop_list_validate_poster_admin(request):
         tri = "date"
 
     base_qs = (
-        Workshop.objects.filter(poster_required=True, poster_valide=False)
-        .filter(HAS_IMAGE_Q)
+        Workshop.objects.filter(PENDING_POSTER_Q, poster_required=True)
         .select_related("location")
     )
 
@@ -2319,7 +2322,8 @@ def approve_poster_valide(request, pk):
     Returns:
         HttpResponse: Redirection vers la liste des validations.
     """
-    workshop = get_object_or_404(Workshop, pk=pk)
+    pending = Workshop.objects.filter(PENDING_POSTER_Q, poster_required=True)
+    workshop = get_object_or_404(pending, pk=pk)
     if request.method == "POST":
         form = WorkshopPosterValidationForm(request.POST, instance=workshop)
         if form.is_valid():
@@ -2329,22 +2333,27 @@ def approve_poster_valide(request, pk):
             if approved:
                 workshop.poster_valide = True
                 workshop.description_poster_valide = None
-                messages.success(request, "L'affiche a été validée avec succès.")
             elif rejected:
                 workshop.poster_valide = False
                 workshop.description_poster_valide = comment
-                messages.info(request, "L'affiche a été refusée.")
-            workshop.updated_by = request.user
-            workshop.save()
-
+            # Une décision concurrente ou un remplacement invalide ce dépôt.
+            changed = pending.filter(
+                pk=pk, image=request.POST.get("poster_version", workshop.image.name)
+            ).update(
+                poster_valide=workshop.poster_valide,
+                description_poster_valide=workshop.description_poster_valide,
+                updated_by=request.user,
+                updated_at=timezone.now(),
+            )
+            if not changed:
+                messages.warning(request, "Cette affiche a déjà été traitée ou remplacée.")
+                return redirect("workshop_validate_poster_admin")
             if approved:
-                transaction.on_commit(
-                    lambda: notify_poster_validated(workshop)
-                )
-            elif rejected:
-                transaction.on_commit(
-                    lambda: notify_poster_rejected(workshop, comment=comment)
-                )
+                messages.success(request, "L’affiche a été validée.")
+                _notify_after_commit(request, workshop, notify_poster_validated)
+            else:
+                messages.info(request, "L’affiche a été refusée.")
+                _notify_after_commit(request, workshop, notify_poster_rejected, comment=comment)
 
             return redirect("workshop_validate_poster_admin")
     else:
@@ -2353,8 +2362,7 @@ def approve_poster_valide(request, pk):
     # Position dans la file de validation (même périmètre que la liste),
     # pour naviguer de proche en proche sans repasser par la liste.
     queue_ids = list(
-        Workshop.objects.filter(poster_required=True, poster_valide=False)
-        .filter(HAS_IMAGE_Q)
+        Workshop.objects.filter(PENDING_POSTER_Q, poster_required=True)
         .order_by("date", "start_time", "pk")
         .values_list("pk", flat=True)
     )

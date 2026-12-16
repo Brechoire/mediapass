@@ -245,6 +245,11 @@
                             </span>
                             {% elif w.image %}
                             <img src="{{ w.image.url }}" alt="Affiche de {{ w.name }}" class="w-8 h-8 rounded-lg object-cover border border-[#dce3ef]" />
+                            {% if w.poster_required %}
+                            <span class="text-xs font-medium {% if w.poster_valide %}text-emerald-800{% elif w.description_poster_valide %}text-red-800{% else %}text-sky-800{% endif %}">
+                                {% if w.poster_valide %}Validée{% elif w.description_poster_valide %}Refusée{% else %}À valider{% endif %}
+                            </span>
+                            {% endif %}
                             {% elif w.poster_required %}
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">
                                 <i class="bx bx-image text-xs"></i> Requise

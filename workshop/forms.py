@@ -168,6 +168,10 @@ class WorkshopForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         """Prépare les attributs d'accessibilité et le champ image."""
         super().__init__(*args, **kwargs)
+        self.was_required = bool(self.instance.poster_required)
+        self.initial["image"] = (
+            self.instance.reference_image if self.was_required else self.instance.image
+        )
         image_field = self.fields.get("image")
         if image_field:
             image_field.widget.attrs["accept"] = ".png,.jpg,.jpeg,.gif,.webp"
@@ -175,10 +179,9 @@ class WorkshopForm(forms.ModelForm):
                 "PNG, JPG, GIF ou WebP, 5 Mo maximum. Les grandes images "
                 "sont automatiquement redimensionnées."
             )
-            image_field.label = (
-                "Visuel existant (facultatif)"
-                if self.instance.pk
-                else "Affiche / visuel (facultatif)"
+            image_field.label = "Visuel de l’atelier (facultatif)"
+            image_field.help_text += (
+                " Si vous demandez une affiche, ce visuel sert de référence à la communication."
             )
         location_field = self.fields.get("location")
         if location_field:
@@ -390,7 +393,6 @@ class WorkshopForm(forms.ModelForm):
             "start_time",
             "end_time",
             "poster_required",
-            "image",
             "location",
             "number_registered",
             "number_attendees",
@@ -411,37 +413,34 @@ class WorkshopForm(forms.ModelForm):
             if not workshop.pk:
                 workshop.created_by = user
             workshop.updated_by = user
-        new_image = self.files.get("image")
-        delete_image = self.cleaned_data.get("DELETE")
-
-        old_image = None
-        if commit and workshop.pk and (new_image or delete_image):
-            try:
-                old_image = Workshop.objects.only("image").get(pk=workshop.pk).image
-            except Workshop.DoesNotExist:
-                old_image = None
-
-        if delete_image and not new_image:
-            for image in (
-                self.cleaned_data.get("image"),
-                workshop.image,
-            ):
-                if image:
-                    try:
-                        image.close()
-                    except Exception:
-                        pass
+        # Le champ de formulaire « image » reste compatible avec les anciens clients.
+        # L'affiche demandée est exclusivement déposée dans l'espace communication.
+        upload = self.files.get("image")
+        delete = self.cleaned_data.get("DELETE")
+        old_visual = self.initial.get("image")
+        if workshop.poster_required and not self.was_required:
+            workshop.reference_image = workshop.image.name
             workshop.image = None
+
+        if upload or delete:
+            # La suppression cible toujours le fichier montré par le formulaire.
+            field = "reference_image" if self.was_required or workshop.poster_required else "image"
+            setattr(workshop, field, self.cleaned_data["image"] if upload else None)
+
+        if self.was_required and not workshop.poster_required and not workshop.image:
+            workshop.image = self.cleaned_data["image"] if upload else workshop.reference_image.name
+            workshop.reference_image = None
+        if self.was_required != workshop.poster_required:
+            workshop.poster_valide = False
+            workshop.description_poster_valide = None
 
         if commit:
             workshop.save()
             self.save_m2m()
-            if (
-                old_image
-                and old_image.name
-                and (not workshop.image or old_image.name != workshop.image.name)
+            if (upload or delete) and old_visual and old_visual.name not in (
+                workshop.image.name, workshop.reference_image.name
             ):
-                transaction.on_commit(lambda: _delete_old_image(old_image))
+                transaction.on_commit(lambda: _delete_old_image(old_visual))
         return workshop
 
     def save_series(self, user=None):
@@ -660,11 +659,18 @@ class WorkshopPosterValidationForm(forms.ModelForm):
     description_poster_valide = forms.CharField(
         widget=forms.Textarea(attrs={"class": "form-control"}),
         label="Commentaire",
+        required=False,
     )
 
-    class Meta:
-        """Configurez le formulaire."""
+    def clean(self):
+        data = super().clean()
+        if ("reject" in self.data) == ("approve" in self.data):
+            raise forms.ValidationError("Choisissez une seule décision.")
+        if "reject" in self.data and not data.get("description_poster_valide"):
+            self.add_error("description_poster_valide", "Indiquez le motif du refus.")
+        return data
 
+    class Meta:
         model = Workshop
         fields = ("description_poster_valide",)
 

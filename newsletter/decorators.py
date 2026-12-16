@@ -5,9 +5,11 @@ from functools import wraps
 from django.contrib.auth.views import redirect_to_login
 from django.shortcuts import redirect
 
+from accounts.utils import has_group
+
 
 def _is_communication(user):
-    return user.is_superuser or user.groups.filter(name="communication").exists()
+    return user.is_superuser or has_group(user, "communication", refresh=True)
 
 
 def communication_required(view_func):

@@ -81,7 +81,15 @@ def send_notification(notification_type, context, extra_recipients=None):
                 reverse("reservation_details", args=[reservation.pk])
             )
 
-    if notification_type == "poster_image_uploaded":
+    if notification_type in ("poster_request", "poster_rejected"):
+        workshop = context["workshop"]
+        context["poster_upload_url"] = _absolute_url(
+            reverse("workshop_valide_poster", args=[workshop.pk])
+        )
+        if workshop.reference_image:
+            url = workshop.reference_image.url
+            context["reference_url"] = url if url.startswith(("https://", "http://")) else _absolute_url(url)
+    elif notification_type == "poster_image_uploaded":
         context["poster_validation_url"] = _absolute_url(
             reverse("approve_poster_valide", args=[context["workshop"].pk])
         )
@@ -96,7 +104,9 @@ def send_notification(notification_type, context, extra_recipients=None):
     email.attach_alternative(html_content, "text/html")
 
     try:
-        email.send()
+        if not email.send():
+            logger.error("Aucun message envoyé pour %s", notification_type)
+            return False
         logger.info("Email %s envoyé à %s", notification_type, ", ".join(recipients))
         return True
     except Exception as e:
@@ -248,13 +258,17 @@ def create_default_templates():
         },
         "poster_request": {
             "subject": "Demande d'affiche — {{ workshop.name }}",
-            "body_html": """<h2>Demande d'affiche pour un atelier</h2>
+            "body_html": """<p>Bonjour,</p>
+<p>Une affiche est à réaliser pour l’atelier « <strong>{{ workshop.name }}</strong> ».</p>
 <p><strong>Atelier :</strong> {{ workshop.name }}</p>
 <p><strong>Date :</strong> {{ workshop.date }}</p>
 <p><strong>Lieu :</strong> {{ workshop.location.name }}</p>
 <p><strong>Horaire :</strong> {{ workshop.start_time }} — {{ workshop.end_time }}</p>
 {% if workshop.observations %}<p><strong>Observations :</strong><br>{{ workshop.observations|linebreaksbr }}</p>{% endif %}
-<p>Une affiche est requise pour cet atelier. Merci de la préparer.</p>""",
+{% if reference_url %}<p>Visuel de référence <a href="{{ reference_url }}">{{ reference_url }}</a></p>{% endif %}
+<p>Merci de déposer l’affiche une fois réalisée.</p>
+<p><a style="display:inline-block;background:#315780;color:white;padding:12px 18px;border-radius:6px" href="{{ poster_upload_url }}">Déposer l’affiche</a></p>
+<p>{{ poster_upload_url }}</p>""",
         },
         "poster_validated": {
             "subject": "Affiche validée — {{ workshop.name }}",
@@ -265,14 +279,18 @@ def create_default_templates():
             "subject": "Affiche refusée — {{ workshop.name }}",
             "body_html": """<h2>Affiche refusée</h2>
 <p>L'affiche de l'atelier <strong>{{ workshop.name }}</strong> a été refusée.</p>
-{% if comment %}<p><strong>Motif :</strong> {{ comment }}</p>{% endif %}""",
+<p><strong>Motif du refus</strong><br>{{ comment|linebreaksbr }}</p>
+<p>Merci d’effectuer les corrections et de déposer la nouvelle version.</p>
+<p><a style="display:inline-block;background:#315780;color:white;padding:12px 18px;border-radius:6px" href="{{ poster_upload_url }}">Déposer l’affiche corrigée</a></p>
+<p>{{ poster_upload_url }}</p>""",
         },
         "poster_image_uploaded": {
             "subject": "Nouvelle image d'affiche — {{ workshop.name }}",
-            "body_html": """<h2>Image d'affiche ajoutée</h2>
-<p>Une nouvelle image d'affiche a été ajoutée pour l'atelier <strong>{{ workshop.name }}</strong>.</p>
-<p>Connectez-vous pour la valider.</p>
-<p>Ouvrir la fiche de validation : <a href="{{ poster_validation_url }}">{{ poster_validation_url }}</a></p>""",
+            "body_html": """<p>Bonjour,</p>
+<p>Une affiche a été déposée pour l’atelier « <strong>{{ workshop.name }}</strong> ».</p>
+<p>Merci de la consulter et de la valider ou de la refuser.</p>
+<p><a style="display:inline-block;background:#315780;color:white;padding:12px 18px;border-radius:6px" href="{{ poster_validation_url }}">Examiner l’affiche</a></p>
+<p>{{ poster_validation_url }}</p>""",
         },
         "reservation_reminder": {
             "subject": "Rappel : Réservation se terminant demain",

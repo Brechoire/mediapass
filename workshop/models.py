@@ -191,6 +191,16 @@ class Workshop(models.Model):
         verbose_name="Position dans la série",
     )
     poster_required = models.BooleanField(db_index=True)
+    reference_image = models.ImageField(
+        upload_to=workshop_image_upload_to,
+        null=True,
+        blank=True,
+        validators=[
+            validate_image_extension,
+            validate_image_size,
+            validate_image_content,
+        ],
+    )
     image = models.ImageField(
         upload_to=workshop_image_upload_to,
         null=True,

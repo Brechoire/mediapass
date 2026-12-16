@@ -161,12 +161,12 @@
                 <div class="form-field">
                     <label class="form-label" for="{{ form.image.id_for_label }}">{{ form.image.label }}</label>
                     <div class="image-preview" id="imagePreview">
-                        {% if form.instance.image %}
-                        <img src="{{ form.instance.image.url }}" alt="Aperçu de l'affiche" id="previewImg" class="image-preview-img">
+                        {% if form.initial.image %}
+                        <img src="{{ form.initial.image.url }}" alt="Aperçu du visuel" id="previewImg" class="image-preview-img">
                         {% else %}
                         <div class="image-preview-placeholder" id="imagePreviewPlaceholder">
                             <i class="bx bx-image" aria-hidden="true"></i>
-                            <p>Aperçu de l'affiche</p>
+                            <p>Aperçu du visuel</p>
                         </div>
                         {% endif %}
                     </div>
@@ -184,7 +184,7 @@
                         {{ form.image.errors|join:", " }}
                     </p>
                     {% endif %}
-                    {% if is_edit and form.instance.image %}
+                    {% if is_edit and form.initial.image %}
                     <div class="form-check-wrapper mt-3">
                         <label class="form-check-card" for="{{ form.DELETE.id_for_label }}">
                             {{ form.DELETE }}

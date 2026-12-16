@@ -1821,7 +1821,7 @@ class PosterWorkflowNotificationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(mail.outbox, [])
 
-    def test_create_with_image_sends_validation_alert(self):
+    def test_create_with_image_sends_request(self):
         with override_settings(MEDIA_ROOT=self.media_root):
             with self.captureOnCommitCallbacks(execute=True):
                 response = self.client.post(
@@ -1830,8 +1830,92 @@ class PosterWorkflowNotificationTests(TestCase):
                 )
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 1)
-        self.assertIn("Nouvelle image d'affiche", mail.outbox[0].subject)
-        self.assertEqual(mail.outbox[0].to, [self.VALIDATION_EMAIL])
+        workshop = Workshop.objects.get(name=self.form_data()["name"])
+        self.assertFalse(workshop.image)
+        self.assertTrue(workshop.reference_image)
+        self.assertEqual(mail.outbox[0].to, [self.COMMUNICATION_EMAIL])
+        self.assertIn(workshop.reference_image.url, mail.outbox[0].body)
+        self.assertIn(reverse("workshop_valide_poster", args=[workshop.pk]), mail.outbox[0].body)
+
+    def test_reference_rejection_correction_and_approval(self):
+        def post(url, data):
+            with self.captureOnCommitCallbacks(execute=True):
+                return self.client.post(url, data)
+
+        def counts(requested, pending, rejected, validated):
+            response = self.client.get(reverse("workshops_with_poster"))
+            for key, value in (
+                ("total_requested", requested), ("total_pending", pending),
+                ("total_rejected", rejected), ("total_validated", validated),
+            ):
+                self.assertEqual(response.context[key], value)
+            self.assertEqual(response.context["pending_posters_count"], requested + rejected)
+            queue = self.client.get(reverse("workshop_validate_poster_admin"))
+            self.assertEqual(queue.context["total"], pending)
+
+        with override_settings(MEDIA_ROOT=self.media_root):
+            post(reverse("workshop_create"), self.form_data(image=_png_upload()))
+            workshop = Workshop.objects.get(name=self.form_data()["name"])
+            reference = workshop.reference_image.name
+            upload = reverse("workshop_valide_poster", args=[workshop.pk])
+            review = reverse("approve_poster_valide", args=[workshop.pk])
+            counts(1, 0, 0, 0)
+            self.assertEqual(self.client.get(review).status_code, 404)
+            self.assertContains(self.client.get(upload), workshop.reference_image.url)
+            post(upload, {"image": _png_upload()})
+            counts(0, 1, 0, 0)
+            response = post(review, {"reject": "1", "description_poster_valide": "  "})
+            self.assertContains(response, "Indiquez le motif du refus")
+            self.assertEqual(len(mail.outbox), 2)
+            post(review, {"reject": "1", "description_poster_valide": "Changer la date"})
+            self.assertIn("Changer la date", mail.outbox[-1].body)
+            self.assertIn(upload, mail.outbox[-1].body)
+            counts(0, 0, 1, 0)
+            rejected = self.client.get(reverse("workshops_with_poster"), {"statut": "rejected"})
+            self.assertContains(rejected, "Refusée")
+            self.assertEqual(post(review, {"approve": "1"}).status_code, 404)
+            post(upload, {"image": _png_upload("correction.png", "blue")})
+            workshop.refresh_from_db()
+            self.assertFalse(workshop.description_poster_valide)
+            self.assertEqual(workshop.reference_image.name, reference)
+            self.assertTrue(workshop.reference_image.storage.exists(reference))
+            counts(0, 1, 0, 0)
+            post(review, {"approve": "1"})
+            counts(0, 0, 0, 1)
+            self.assertIn("Affiche validée", mail.outbox[-1].subject)
+            self.assertEqual([msg.to for msg in mail.outbox], [
+                [self.COMMUNICATION_EMAIL], [self.VALIDATION_EMAIL],
+                [self.COMMUNICATION_EMAIL], [self.VALIDATION_EMAIL],
+                [self.COMMUNICATION_EMAIL],
+            ])
+
+    def test_activate_with_existing_visual(self):
+        with override_settings(MEDIA_ROOT=self.media_root):
+            data = self.form_data(image=_png_upload())
+            data.pop("poster_required")
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(reverse("workshop_create"), data)
+            self.assertFalse(mail.outbox)
+            workshop = Workshop.objects.get(name=data["name"])
+            original = workshop.image.name
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(reverse("workshop_update", args=[workshop.pk]), self.form_data())
+            workshop.refresh_from_db()
+            self.assertTrue(original)
+            self.assertEqual(workshop.reference_image.name, original)
+            self.assertFalse(workshop.image)
+            self.assertEqual([msg.to for msg in mail.outbox], [[self.COMMUNICATION_EMAIL]])
+
+    def test_failed_delivery_warns_without_undoing_creation(self):
+        from django.contrib.messages import get_messages
+
+        with patch("notifications.email_service.EmailMultiAlternatives.send", return_value=0):
+            with self.assertLogs("workshop.views", level="WARNING"):
+                with self.captureOnCommitCallbacks(execute=True):
+                    response = self.client.post(reverse("workshop_create"), self.form_data())
+        self.assertTrue(Workshop.objects.filter(name=self.form_data()["name"]).exists())
+        notices = [str(message) for message in get_messages(response.wsgi_request)]
+        self.assertTrue(any("mail n’a pas pu être envoyé" in notice for notice in notices))
 
     def test_update_activating_poster_request_sends_request(self):
         workshop = Workshop.objects.create(
@@ -1852,7 +1936,7 @@ class PosterWorkflowNotificationTests(TestCase):
         self.assertIn("Demande d'affiche", mail.outbox[0].subject)
         self.assertEqual(mail.outbox[0].to, [self.COMMUNICATION_EMAIL])
 
-    def test_update_new_image_reopens_validated_poster(self):
+    def test_update_reference_keeps_validated_poster(self):
         with override_settings(MEDIA_ROOT=self.media_root):
             workshop = Workshop.objects.create(
                 name="Atelier Affiche Workflow",
@@ -1874,11 +1958,10 @@ class PosterWorkflowNotificationTests(TestCase):
                 )
         self.assertEqual(response.status_code, 302)
         workshop.refresh_from_db()
-        self.assertFalse(workshop.poster_valide)
-        self.assertTrue(workshop.poster_required)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertIn("Nouvelle image d'affiche", mail.outbox[0].subject)
-        self.assertEqual(mail.outbox[0].to, [self.VALIDATION_EMAIL])
+        self.assertTrue(workshop.poster_valide)
+        self.assertTrue(workshop.image)
+        self.assertTrue(workshop.reference_image)
+        self.assertEqual(mail.outbox, [])
 
     def test_update_without_new_image_sends_nothing(self):
         with self.captureOnCommitCallbacks(execute=True):
@@ -1932,6 +2015,27 @@ class PosterWorkflowNotificationTests(TestCase):
         self.assertFalse(workshop.poster_valide)
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(path).status_code, 200)
+
+    def test_replace_validated_poster_requires_new_decision(self):
+        with override_settings(MEDIA_ROOT=self.media_root):
+            workshop = Workshop.objects.create(
+                name="Remplacement", location=self.location, date=date(2026, 12, 20),
+                start_time="09:00", end_time="10:00", poster_required=True,
+                poster_valide=True, image=_png_upload(),
+            )
+            previous = workshop.image.name
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(reverse("workshop_valide_poster", args=[workshop.pk]),
+                                 {"image": _png_upload("correction.png", "blue")})
+            workshop.refresh_from_db()
+            self.assertFalse(workshop.poster_valide)
+            self.assertNotEqual(workshop.image.name, previous)
+            with self.captureOnCommitCallbacks(execute=True):
+                self.client.post(reverse("approve_poster_valide", args=[workshop.pk]),
+                                 {"poster_version": previous, "approve": "1"})
+            workshop.refresh_from_db()
+            self.assertFalse(workshop.poster_valide)
+            self.assertEqual([msg.to for msg in mail.outbox], [[self.VALIDATION_EMAIL]])
 
     def test_approve_sends_validated_email(self):
         workshop = Workshop.objects.create(

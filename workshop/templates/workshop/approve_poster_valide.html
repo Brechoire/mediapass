@@ -119,13 +119,15 @@
                 <div class="p-6">
                     <form method="post" class="space-y-4">
                         {% csrf_token %}
+                        {{ form.non_field_errors }}
+                        <input type="hidden" name="poster_version" value="{{ workshop.image.name }}">
                         {% for field in form %}
                         <div>
                             <label class="block text-xs font-medium text-[#5a6f80] mb-1" for="{{ field.id_for_label }}">
                                 {{ field.label }}{% if field.field.required %} <span class="text-[#d46a78]" aria-hidden="true">*</span><span class="sr-only">(requis)</span>{% endif %}
                             </label>
                             <textarea name="{{ field.name }}" id="{{ field.id_for_label }}" rows="4" placeholder="Ex. : logo illisible en bas à droite…" class="w-full bg-white border border-[#dce3ef] rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4a6fa5]/30 focus:border-[#4a6fa5]">{% if field.value %}{{ field.value }}{% endif %}</textarea>
-                            <p class="text-xs text-[#5a6f80] mt-1">Transmis à l'équipe communication en cas de refus.</p>
+                            <p class="text-xs text-[#5a6f80] mt-1">Obligatoire en cas de refus. Le motif sera transmis à la communication.</p>
                             {% if field.errors %}
                             {% for error in field.errors %}
                             <p class="mt-1 text-sm text-red-600">{{ error }}</p>
