@@ -24,7 +24,6 @@ from docx import Document
 from PIL import Image
 
 from app.validators import validate_image_size
-from notifications.models import NotificationRecipient
 from .charts import render_animations_chart, render_monthly_chart
 from .forms import WorkshopForm, WorkshopPosterForm
 from .images import optimize_workshop_image
@@ -1776,6 +1775,9 @@ class PosterNotificationTests(TestCase):
 class PosterWorkflowNotificationTests(TestCase):
     """Tests d'intégration des emails de demande et de validation d'affiches."""
 
+    COMMUNICATION_EMAIL = "c.labroche@cc-sudavesnois.fr"
+    VALIDATION_EMAIL = "q.simon@cc-sudavesnois.fr"
+
     def setUp(self):
         self.media_root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.media_root, True)
@@ -1788,28 +1790,6 @@ class PosterWorkflowNotificationTests(TestCase):
         communication = Group.objects.create(name="communication")
         self.user.groups.add(communication)
         self.client.login(username="poster_workflow_admin", password="pass")
-
-        NotificationRecipient.objects.filter(
-            notification_type__in=(
-                "poster_request",
-                "poster_image_uploaded",
-                "poster_validated",
-                "poster_rejected",
-            )
-        ).delete()
-        for notification_type in (
-            "poster_request",
-            "poster_validated",
-            "poster_rejected",
-        ):
-            NotificationRecipient.objects.create(
-                email="communication@example.com",
-                notification_type=notification_type,
-            )
-        NotificationRecipient.objects.create(
-            email="validation@example.com",
-            notification_type="poster_image_uploaded",
-        )
 
     def form_data(self, **overrides):
         data = {
@@ -1831,7 +1811,7 @@ class PosterWorkflowNotificationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("Demande d'affiche", mail.outbox[0].subject)
-        self.assertEqual(mail.outbox[0].to, ["communication@example.com"])
+        self.assertEqual(mail.outbox[0].to, [self.COMMUNICATION_EMAIL])
 
     def test_create_without_poster_required_sends_nothing(self):
         data = self.form_data()
@@ -1851,7 +1831,7 @@ class PosterWorkflowNotificationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("Nouvelle image d'affiche", mail.outbox[0].subject)
-        self.assertEqual(mail.outbox[0].to, ["validation@example.com"])
+        self.assertEqual(mail.outbox[0].to, [self.VALIDATION_EMAIL])
 
     def test_update_activating_poster_request_sends_request(self):
         workshop = Workshop.objects.create(
@@ -1870,7 +1850,7 @@ class PosterWorkflowNotificationTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("Demande d'affiche", mail.outbox[0].subject)
-        self.assertEqual(mail.outbox[0].to, ["communication@example.com"])
+        self.assertEqual(mail.outbox[0].to, [self.COMMUNICATION_EMAIL])
 
     def test_update_new_image_reopens_validated_poster(self):
         with override_settings(MEDIA_ROOT=self.media_root):
@@ -1898,9 +1878,28 @@ class PosterWorkflowNotificationTests(TestCase):
         self.assertTrue(workshop.poster_required)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("Nouvelle image d'affiche", mail.outbox[0].subject)
-        self.assertEqual(mail.outbox[0].to, ["validation@example.com"])
+        self.assertEqual(mail.outbox[0].to, [self.VALIDATION_EMAIL])
 
+    def test_update_without_new_image_sends_nothing(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("workshop_create"), self.form_data())
+        workshop = Workshop.objects.get(name=self.form_data()["name"])
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse("workshop_update", args=[workshop.pk]),
+                self.form_data(observations="Nouvelles consignes"),
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(mail.outbox, [])
+
+    @override_settings(SITE_URL="https://mediapass.example.org/")
     def test_poster_upload_sends_validation_alert(self):
+        communication = User.objects.create_user(
+            username="communication", email=self.COMMUNICATION_EMAIL
+        )
+        communication.groups.add(Group.objects.get(name="communication"))
+        self.client.force_login(communication)
         workshop = Workshop.objects.create(
             name="Atelier Affiche Workflow",
             location=self.location,
@@ -1921,7 +1920,18 @@ class PosterWorkflowNotificationTests(TestCase):
         self.assertFalse(workshop.poster_valide)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("Nouvelle image d'affiche", mail.outbox[0].subject)
-        self.assertEqual(mail.outbox[0].to, ["validation@example.com"])
+        self.assertEqual(mail.outbox[0].to, [self.VALIDATION_EMAIL])
+
+        path = reverse("approve_poster_valide", args=[workshop.pk])
+        url = "https://mediapass.example.org" + path
+        self.assertIn(url, mail.outbox[0].body)
+        self.assertIn(f'href="{url}"', mail.outbox[0].alternatives[0][0])
+        self.assertEqual(self.client.get(path).status_code, 302)
+        self.assertEqual(self.client.post(path, {"approve": "1"}).status_code, 302)
+        workshop.refresh_from_db()
+        self.assertFalse(workshop.poster_valide)
+        self.client.force_login(self.user)
+        self.assertEqual(self.client.get(path).status_code, 200)
 
     def test_approve_sends_validated_email(self):
         workshop = Workshop.objects.create(
@@ -1948,7 +1958,7 @@ class PosterWorkflowNotificationTests(TestCase):
         self.assertTrue(workshop.poster_valide)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("Affiche validée", mail.outbox[0].subject)
-        self.assertEqual(mail.outbox[0].to, ["communication@example.com"])
+        self.assertEqual(mail.outbox[0].to, [self.COMMUNICATION_EMAIL])
 
     def test_reject_sends_reason(self):
         workshop = Workshop.objects.create(
@@ -1976,7 +1986,7 @@ class PosterWorkflowNotificationTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("Affiche refusée", mail.outbox[0].subject)
         self.assertIn("Image trop sombre", mail.outbox[0].body)
-        self.assertEqual(mail.outbox[0].to, ["communication@example.com"])
+        self.assertEqual(mail.outbox[0].to, [self.COMMUNICATION_EMAIL])
 
 
 class SharedWorkshopFormTemplateTests(TestCase):

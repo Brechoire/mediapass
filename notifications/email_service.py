@@ -81,6 +81,11 @@ def send_notification(notification_type, context, extra_recipients=None):
                 reverse("reservation_details", args=[reservation.pk])
             )
 
+    if notification_type == "poster_image_uploaded":
+        context["poster_validation_url"] = _absolute_url(
+            reverse("approve_poster_valide", args=[context["workshop"].pk])
+        )
+
     subject = _render_template_string(template.subject, context)
     html_content = _render_template_string(template.body_html, context)
     text_content = strip_tags(html_content)
@@ -266,7 +271,8 @@ def create_default_templates():
             "subject": "Nouvelle image d'affiche — {{ workshop.name }}",
             "body_html": """<h2>Image d'affiche ajoutée</h2>
 <p>Une nouvelle image d'affiche a été ajoutée pour l'atelier <strong>{{ workshop.name }}</strong>.</p>
-<p>Connectez-vous pour la valider.</p>""",
+<p>Connectez-vous pour la valider.</p>
+<p>Ouvrir la fiche de validation : <a href="{{ poster_validation_url }}">{{ poster_validation_url }}</a></p>""",
         },
         "reservation_reminder": {
             "subject": "Rappel : Réservation se terminant demain",

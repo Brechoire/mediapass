@@ -1,5 +1,9 @@
+from importlib import import_module
+
+from django.apps import apps
 from django.contrib.auth.models import User
 from django.core import mail
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -115,8 +119,7 @@ class NotificationAdminViewTests(TestCase):
 
 
 class NewReservationRecipientsMigrationTests(TestCase):
-    """Verifie que les destinataires prevus par la migration 0007 existent
-    et sont strictement limites au type new_reservation."""
+    """Vérifie les abonnements des destinataires de la migration 0007."""
 
     MIGRATION_RECIPIENTS = (
         "q.simon@cc-sudavesnois.fr",
@@ -134,13 +137,18 @@ class NewReservationRecipientsMigrationTests(TestCase):
                 f"Destinataire manquant: {email}",
             )
 
-    def test_recipients_do_not_receive_other_types(self):
-        types = set(
-            NotificationRecipient.objects.filter(
-                email__in=self.MIGRATION_RECIPIENTS
-            ).values_list("notification_type", flat=True)
+    def test_recipients_only_receive_expected_types(self):
+        subscriptions = NotificationRecipient.objects.filter(
+            email__in=self.MIGRATION_RECIPIENTS
+        ).values_list("email", "notification_type")
+        self.assertCountEqual(
+            subscriptions,
+            [
+                ("q.simon@cc-sudavesnois.fr", "new_reservation"),
+                ("q.simon@cc-sudavesnois.fr", "poster_image_uploaded"),
+                ("j.brechoire@cc-sudavesnois.fr", "new_reservation"),
+            ],
         )
-        self.assertEqual(types, {"new_reservation"})
 
 
 class DefaultEmailTemplatesMigrationTests(TestCase):
@@ -328,7 +336,7 @@ class PosterRecipientsMigrationTests(TestCase):
     """Vérifie que les destinataires des notifications d'affiches existent."""
 
     COMMUNICATION_EMAIL = "c.labroche@cc-sudavesnois.fr"
-    VALIDATION_EMAIL = "numerique.ccsa@gmail.com"
+    VALIDATION_EMAIL = "q.simon@cc-sudavesnois.fr"
 
     def test_communication_recipients_for_poster_workflow(self):
         for notification_type in (
@@ -346,6 +354,11 @@ class PosterRecipientsMigrationTests(TestCase):
             )
 
     def test_validation_recipient_for_poster_upload(self):
+        self.assertFalse(
+            NotificationRecipient.objects.filter(
+                notification_type="poster_image_uploaded", email="numerique.ccsa@gmail.com"
+            ).exists()
+        )
         self.assertTrue(
             NotificationRecipient.objects.filter(
                 email=self.VALIDATION_EMAIL,
@@ -354,6 +367,39 @@ class PosterRecipientsMigrationTests(TestCase):
             ).exists(),
             "Destinataire de validation manquant pour poster_image_uploaded",
         )
+
+    def test_upgrade_preserves_custom_settings_and_avoids_duplicates(self):
+        kind = "poster_image_uploaded"
+        recipients = NotificationRecipient.objects.filter(notification_type=kind)
+        recipients.update(email=self.VALIDATION_EMAIL.upper(), is_active=False)
+        NotificationRecipient.objects.filter(notification_type="poster_request").update(
+            is_active=False
+        )
+        for address in ("numerique.ccsa@gmail.com", "custom@example.org"):
+            NotificationRecipient.objects.create(notification_type=kind, email=address)
+        template = EmailTemplate.objects.get(notification_type=kind)
+        template.body_html = "<body>Message personnalisé</body>"
+        template.is_active = False
+        template.save()
+
+        migration = import_module("notifications.migrations.0013_poster_validation")
+        for _ in range(2):
+            migration.configure_posters(apps, connection.schema_editor())
+
+        self.assertCountEqual(
+            recipients.filter(is_active=True).values_list("email", flat=True),
+            [self.VALIDATION_EMAIL, "custom@example.org"],
+        )
+        self.assertTrue(
+            NotificationRecipient.objects.get(
+                notification_type="poster_request", email=self.COMMUNICATION_EMAIL
+            ).is_active
+        )
+        template.refresh_from_db()
+        self.assertFalse(template.is_active)
+        self.assertIn("Message personnalisé", template.body_html)
+        self.assertEqual(template.body_html.count('href="{{ poster_validation_url }}"'), 1)
+        self.assertTrue(template.body_html.endswith("</p></body>"))
 
 
 class MissingRecipientNotificationTests(TestCase):
