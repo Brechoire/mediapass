@@ -2947,7 +2947,7 @@ class WorkshopQuarterViewTests(TestCase):
         item = january["workshops"][0]
         self.assertEqual(item["name"], "Expo Numérique")
         self.assertEqual(item["date_display"], "Du 20 au 25 janvier")
-        self.assertEqual(item["time_display"], "14h – 16h30")
+        self.assertEqual(item["time_display"], "14h à 16h30")
         self.assertEqual(item["type_display"], "Expo")
         self.assertEqual(item["summary"], "Une expo sur le numérique.")
         self.assertEqual(item["booking_info"], "Entrée libre")
@@ -3025,7 +3025,7 @@ class WorkshopQuarterViewTests(TestCase):
             {"annee": "2026", "trimestre": "1"},
         )
         self.assertContains(
-            response, "programme du trimestre par lieu et par mois"
+            response, "Programme du trimestre par lieu et par mois"
         )
         self.assertContains(response, "data-location-block")
         self.assertContains(response, "data-copy-key")
@@ -3038,8 +3038,61 @@ class WorkshopQuarterViewTests(TestCase):
             response,
             "Mardi 10 février",  # single-day French date
         )
-        self.assertContains(response, "14h – 16h")
-        self.assertContains(response, "— Atelier — Atelier Résumé")
+        self.assertContains(response, "14h à 16h")
+        self.assertContains(response, "Atelier Résumé")
+        self.assertNotContains(response, "— Atelier —")
+
+    def test_program_months_combine_all_locations(self):
+        Workshop.objects.create(
+            name="Atelier Janvier Le 36",
+            location=self.loc_anor,
+            date=date(2026, 1, 20),
+            start_time="10:00",
+            end_time="11:00",
+            poster_required=False,
+            class_welcome=False,
+        )
+        Workshop.objects.create(
+            name="Expo Janvier Lieu B",
+            location=self.loc_other,
+            date=date(2026, 1, 21),
+            start_time="14:00",
+            end_time="16:00",
+            poster_required=False,
+            class_welcome=False,
+        )
+        self.login()
+        response = self.client.get(
+            reverse("workshop_quarter"),
+            {"annee": "2026", "trimestre": "1"},
+        )
+        months = response.context["program_months"]
+        self.assertEqual([month["month"] for month in months], [1, 3])
+        january = months[0]
+        self.assertEqual(january["count"], 3)
+        self.assertEqual(
+            [loc["name"] for loc in january["locations"]],
+            ["Le 36", "Lieu B"],
+        )
+        self.assertEqual(
+            [item["name"] for item in january["locations"][0]["workshops"]],
+            ["Classique Janvier", "Atelier Janvier Le 36"],
+        )
+        self.assertEqual(
+            [item["name"] for item in january["locations"][1]["workshops"]],
+            ["Expo Janvier Lieu B"],
+        )
+        filters = response.context["program_month_filters"]
+        self.assertEqual([item["month"] for item in filters], [1, 2, 3])
+        self.assertEqual([item["count"] for item in filters], [3, 0, 1])
+        self.assertContains(response, 'data-month-filter="all"')
+        self.assertContains(response, 'data-month-filter="1"')
+        self.assertContains(response, "email-html-month-2026-1")
+        self.assertContains(response, "email-text-month-2026-1")
+        self.assertContains(response, "email-html-all")
+        self.assertContains(response, "email-text-all")
+        self.assertContains(response, "Copier tout le trimestre")
+        self.assertContains(response, "Copier tout le mois")
 
 
 class WorkshopAgeRangeTests(TestCase):

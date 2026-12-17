@@ -1,0 +1,4 @@
+{{ month.label }} {{ month.year }}
+
+{% for loc in month.locations %}{{ loc.name }}{% if loc.city %} · {{ loc.city }}{% endif %}
+{% for item in loc.workshops %}{% include "workshop/partials/quarter_email_item_text.html" %}{% endfor %}{% endfor %}

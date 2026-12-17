@@ -1,0 +1,9 @@
+  <div style="margin: 0 0 20px;">
+    <h2 style="margin: 0 0 10px; font-size: 18px; color: #4a6fa5;">{{ month.label }} {{ month.year }}</h2>
+    {% for loc in month.locations %}
+    <div style="margin: 0 0 14px;">
+      <h3 style="margin: 0 0 8px; font-size: 15px; color: #1e293b;">{{ loc.name }}{% if loc.city %} <span style="font-weight: 400; color: #5a6f80;">· {{ loc.city }}</span>{% endif %}</h3>
+      {% for item in loc.workshops %}{% include "workshop/partials/quarter_email_item.html" %}{% endfor %}
+    </div>
+    {% endfor %}
+  </div>

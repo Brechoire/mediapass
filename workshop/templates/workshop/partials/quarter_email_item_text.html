@@ -1,0 +1,5 @@
+{{ item.name }} ({{ item.type_display }})
+{{ item.date_display }} · {{ item.time_display }}{% if item.summary %}
+{{ item.summary }}{% endif %}{% if item.booking_info %}
+Réservation : {{ item.booking_info }}{% endif %}
+

@@ -152,15 +152,36 @@
 
 <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 print:pb-2 print:px-0" aria-labelledby="program-title">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-        <h2 id="program-title" class="text-lg font-semibold text-[#1e293b]">
-            <i class="bx bx-list-ul mr-1.5 text-[#4a6fa5]" aria-hidden="true"></i> Lieux
-            <span class="font-normal text-sm text-[#5a6f80]">— programme du trimestre par lieu et par mois</span>
+        <h2 id="program-title" class="text-lg font-semibold text-[#1e293b] flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span><i class="bx bx-list-ul mr-1.5 text-[#4a6fa5]" aria-hidden="true"></i>Lieux</span>
+            <span class="font-normal text-sm text-[#5a6f80]">Programme du trimestre par lieu et par mois</span>
         </h2>
         {% if program_total %}
         <span class="text-xs font-medium bg-[#e8eef7] text-[#4a6fa5] px-2 py-0.5 rounded-full self-start sm:self-auto">{{ program_total }} animation{{ program_total|pluralize }}</span>
         {% endif %}
     </div>
     {% if quarter_program %}
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3 print:hidden">
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrer le programme par mois">
+            <button type="button" data-month-filter="all" aria-pressed="true"
+                class="month-filter-btn is-active px-3 py-1.5 rounded-lg text-xs font-medium border border-[#dce3ef] bg-white text-[#4a6fa5] hover:bg-[#e8eef7] transition-colors focus:outline-none focus:ring-2 focus:ring-[#4a6fa5] focus:ring-offset-1">
+                Tous les mois
+            </button>
+            {% for mf in program_month_filters %}
+            <button type="button" data-month-filter="{{ mf.month }}" data-month-key="{{ mf.year }}-{{ mf.month }}"
+                data-month-label="{{ mf.label }} {{ mf.year }}" aria-pressed="false"
+                class="month-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium border border-[#dce3ef] bg-white text-[#4a6fa5] hover:bg-[#e8eef7] transition-colors focus:outline-none focus:ring-2 focus:ring-[#4a6fa5] focus:ring-offset-1">
+                {{ mf.label }} {{ mf.year }}{% if mf.count %} <span class="ml-1 opacity-70">{{ mf.count }}</span>{% endif %}
+            </button>
+            {% endfor %}
+        </div>
+        <button type="button" data-copy-all
+            title="Copie toutes les communes du mois ou du trimestre sélectionné"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#4a6fa5] text-white text-xs font-medium hover:bg-[#3d5f8f] transition-colors focus:outline-none focus:ring-2 focus:ring-[#4a6fa5] focus:ring-offset-1">
+            <i class="bx bx-copy" aria-hidden="true"></i>
+            <span data-copy-all-text>Copier tout le trimestre</span>
+        </button>
+    </div>
     <div class="space-y-3">
         {% for loc in quarter_program %}
         <details open data-location-block="{{ loc.id }}" class="group bg-white rounded-2xl border border-[#dce3ef] shadow-sm overflow-hidden print:shadow-none print:break-inside-avoid">
@@ -177,13 +198,13 @@
             </summary>
             <div class="border-t border-[#dce3ef] divide-y divide-[#edf1f7]">
                 {% for month in loc.months %}
-                <div class="p-4 sm:p-5" data-program-month>
+                <div class="p-4 sm:p-5" data-program-month data-month="{{ month.month }}">
                     <div class="flex items-center justify-between gap-3 mb-3">
                         <h3 class="font-semibold text-[#4a6fa5]">{{ month.label }} {{ month.year }}</h3>
                         <button type="button"
                             data-copy-month
                             data-copy-key="{{ loc.id }}-{{ month.month }}-{{ month.year }}"
-                            data-copy-label="{{ loc.name|escape }} — {{ month.label }} {{ month.year }}"
+                            data-copy-label="{{ loc.name|escape }} · {{ month.label }} {{ month.year }}"
                             class="print:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#dce3ef] bg-white text-xs font-medium text-[#4a6fa5] hover:bg-[#e8eef7] transition-colors focus:outline-none focus:ring-2 focus:ring-[#4a6fa5] focus:ring-offset-1">
                             <i class="bx bx-copy" aria-hidden="true"></i>
                             <span data-copy-button-text>Copier le mois</span>
@@ -192,14 +213,17 @@
                     <ul class="space-y-4">
                         {% for item in month.workshops %}
                         <li class="border-l-2 pl-3" style="border-color: {{ loc.color }};">
-                            <p class="text-sm text-[#1e293b] flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                                <span class="font-medium">{{ item.date_display }}</span>
-                                <span class="text-[#b0bedb]" aria-hidden="true">–</span>
-                                <span>{{ item.time_display }}</span>
-                                <span class="text-[#b0bedb]" aria-hidden="true">–</span>
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span class="inline-flex items-center rounded-full bg-[#e8eef7] px-2 py-0.5 text-xs font-medium text-[#4a6fa5]">{{ item.type_display }}</span>
-                                <span class="text-[#b0bedb]" aria-hidden="true">–</span>
-                                <a href="{{ item.detail_url }}" class="font-semibold text-[#1e293b] hover:text-[#4a6fa5] hover:underline">{{ item.name }}</a>
+                                <a href="{{ item.detail_url }}" class="text-sm font-semibold text-[#1e293b] hover:text-[#4a6fa5] hover:underline">{{ item.name }}</a>
+                            </div>
+                            <p class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#5a6f80]">
+                                <span class="inline-flex items-center gap-1.5">
+                                    <i class="bx bx-calendar text-[#4a6fa5]" aria-hidden="true"></i>{{ item.date_display }}
+                                </span>
+                                <span class="inline-flex items-center gap-1.5">
+                                    <i class="bx bx-time-five text-[#4a6fa5]" aria-hidden="true"></i>{{ item.time_display }}
+                                </span>
                             </p>
                             {% if item.summary %}
                             <p class="text-sm text-[#5a6f80] mt-1 line-clamp-2">{{ item.summary }}</p>
@@ -214,29 +238,30 @@
                     </ul>
                     <template id="email-html-{{ loc.id }}-{{ month.month }}-{{ month.year }}" data-copy-kind="html">
 <div style="font-family: Arial, Helvetica, sans-serif; color: #1e293b;">
-  <h2 style="margin: 0 0 12px; font-size: 18px; color: #4a6fa5;">{{ loc.name }} — {{ month.label }} {{ month.year }}</h2>
-  {% for item in month.workshops %}
-  <div style="margin: 0 0 14px;">
-    <p style="margin: 0 0 4px; font-size: 14px; line-height: 1.4;"><strong>{{ item.date_display }} — {{ item.time_display }} — {{ item.type_display }} — {{ item.name }}</strong></p>
-    {% if item.summary %}<p style="margin: 0 0 4px; font-size: 13px; line-height: 1.4; color: #475569;">{{ item.summary }}</p>{% endif %}
-    {% if item.booking_info %}<p style="margin: 0; font-size: 13px; line-height: 1.4;"><strong>Réservation :</strong> {{ item.booking_info }}</p>{% endif %}
-  </div>
-  {% endfor %}
+  <h2 style="margin: 0 0 4px; font-size: 18px; color: #4a6fa5;">{{ loc.name }}</h2>
+  <p style="margin: 0 0 12px; font-size: 14px; color: #5a6f80;">{{ month.label }} {{ month.year }}</p>
+  {% for item in month.workshops %}{% include "workshop/partials/quarter_email_item.html" %}{% endfor %}
 </div>
                     </template>
-                    <template id="email-text-{{ loc.id }}-{{ month.month }}-{{ month.year }}" data-copy-kind="text">{{ loc.name }} — {{ month.label }} {{ month.year }}
-{% for item in month.workshops %}
-{{ item.date_display }} — {{ item.time_display }} — {{ item.type_display }} — {{ item.name }}{% if item.summary %}
-{{ item.summary }}{% endif %}{% if item.booking_info %}
-Réservation : {{ item.booking_info }}{% endif %}
-
-{% endfor %}</template>
+                    <template id="email-text-{{ loc.id }}-{{ month.month }}-{{ month.year }}" data-copy-kind="text">{{ loc.name }}
+{{ month.label }} {{ month.year }}
+{% for item in month.workshops %}{% include "workshop/partials/quarter_email_item_text.html" %}{% endfor %}</template>
                 </div>
                 {% endfor %}
             </div>
         </details>
         {% endfor %}
     </div>
+    {% for month in program_months %}
+    <template id="email-html-month-{{ month.year }}-{{ month.month }}" data-copy-kind="html">
+<div style="font-family: Arial, Helvetica, sans-serif; color: #1e293b;">{% include "workshop/partials/quarter_email_month.html" with month=month %}</div>
+    </template>
+    <template id="email-text-month-{{ month.year }}-{{ month.month }}" data-copy-kind="text">{% include "workshop/partials/quarter_email_month_text.html" with month=month %}</template>
+    {% endfor %}
+    <template id="email-html-all" data-copy-kind="html">
+<div style="font-family: Arial, Helvetica, sans-serif; color: #1e293b;">{% for month in program_months %}{% include "workshop/partials/quarter_email_month.html" with month=month %}{% endfor %}</div>
+    </template>
+    <template id="email-text-all" data-copy-kind="text">{% for month in program_months %}{% include "workshop/partials/quarter_email_month_text.html" with month=month %}{% endfor %}</template>
     {% else %}
     <p class="text-sm text-[#5a6f80] bg-white rounded-2xl border border-[#dce3ef] p-4">Aucune animation sur ce trimestre.</p>
     {% endif %}
@@ -274,6 +299,7 @@ Réservation : {{ item.booking_info }}{% endif %}
 }
 [data-event-badge].is-dimmed { opacity: 0.15; }
 [data-legend-button].is-active { outline: 2px solid #4a6fa5; outline-offset: 1px; }
+[data-month-filter].is-active { background-color: #4a6fa5; color: #ffffff; border-color: #4a6fa5; }
 #quarter-tip { max-width: min(18rem, calc(100vw - 2rem)); }
 #quarter-tip .tip-name { font-weight: 700; }
 #quarter-tip .tip-meta { color: #5a6f80; }
@@ -301,10 +327,7 @@ document.addEventListener('DOMContentLoaded', function() {
             badge.classList.toggle('is-dimmed', !match);
             badge.style.display = (!match && activeId) ? 'none' : '';
         });
-        document.querySelectorAll('[data-location-block]').forEach(function(block) {
-            const match = !activeId || block.dataset.locationBlock === activeId;
-            block.classList.toggle('hidden', !match);
-        });
+        applyProgramFilters();
         buttons.forEach(function(button) {
             const isActive = activeId && button.dataset.locationId === activeId;
             button.classList.toggle('is-active', !!isActive);
@@ -321,6 +344,54 @@ document.addEventListener('DOMContentLoaded', function() {
         });
         if (reset) reset.addEventListener('click', function() { activeId = null; applyFilter(); });
     }
+
+    // Filtre par mois du programme : n'affiche qu'un mois dans la liste,
+    // toutes communes confondues, et pilote le bouton « Copier tout ».
+    const monthButtons = document.querySelectorAll('[data-month-filter]');
+    const monthBlocks = document.querySelectorAll('[data-program-month]');
+    const locationBlocks = document.querySelectorAll('[data-location-block]');
+    const copyAllButton = document.querySelector('[data-copy-all]');
+    const copyAllText = copyAllButton ? copyAllButton.querySelector('[data-copy-all-text]') : null;
+    let activeMonth = null;
+    function applyProgramFilters() {
+        monthBlocks.forEach(function(block) {
+            const monthMatch = !activeMonth || block.dataset.month === activeMonth;
+            block.classList.toggle('hidden', !monthMatch);
+        });
+        locationBlocks.forEach(function(block) {
+            const locMatch = !activeId || block.dataset.locationBlock === activeId;
+            const hasVisibleMonth = Array.from(block.querySelectorAll('[data-program-month]')).some(function(monthBlock) {
+                return !monthBlock.classList.contains('hidden');
+            });
+            block.classList.toggle('hidden', !locMatch || !hasVisibleMonth);
+        });
+    }
+    function updateCopyAllLabel() {
+        if (!copyAllText) return;
+        copyAllText.textContent = activeMonth ? 'Copier tout le mois' : 'Copier tout le trimestre';
+    }
+    const activeMonthInfo = function() {
+        if (!activeMonth) return null;
+        const button = document.querySelector('[data-month-filter="' + activeMonth + '"]');
+        if (!button) return null;
+        return {
+            key: button.getAttribute('data-month-key') || '',
+            label: button.getAttribute('data-month-label') || '',
+        };
+    };
+    monthButtons.forEach(function(button) {
+        button.addEventListener('click', function() {
+            const value = button.getAttribute('data-month-filter');
+            activeMonth = value === 'all' ? null : value;
+            monthButtons.forEach(function(other) {
+                const isActive = other === button;
+                other.classList.toggle('is-active', isActive);
+                other.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
+            updateCopyAllLabel();
+            applyProgramFilters();
+        });
+    });
 
     // Vue mois en grand (modal) : clone la grille du mois cliqué.
     const modal = document.getElementById('month-modal');
@@ -586,34 +657,51 @@ document.addEventListener('DOMContentLoaded', function() {
             return false;
         }
     };
+    const copyBlockToClipboard = async function(key, label, button, labelEl, restoreLabel) {
+        const htmlTpl = document.getElementById('email-html-' + key);
+        const textTpl = document.getElementById('email-text-' + key);
+        const html = htmlTpl ? htmlTpl.innerHTML.trim() : '';
+        const text = textTpl ? textTpl.content.textContent.trim() : '';
+        if (!html && !text) return;
+        const ok = await copyHtmlToClipboard(html || text, text || html);
+        if (ok) {
+            if (labelEl) labelEl.textContent = 'Copié ✓';
+            button.setAttribute('data-copied', 'true');
+            announceCopy((label ? label + ' : ' : '') + 'contenu copié pour email.');
+            window.setTimeout(function() {
+                if (labelEl) labelEl.textContent = restoreLabel();
+                button.removeAttribute('data-copied');
+            }, 2000);
+        } else {
+            announceCopy('Copie impossible. Sélectionnez le texte et copiez-le manuellement.');
+            if (labelEl) labelEl.textContent = 'Copie impossible';
+            window.setTimeout(function() {
+                if (labelEl) labelEl.textContent = restoreLabel();
+            }, 2500);
+        }
+    };
     document.querySelectorAll('[data-copy-month]').forEach(function(button) {
-        button.addEventListener('click', async function() {
+        button.addEventListener('click', function() {
             const key = button.getAttribute('data-copy-key');
-            const htmlTpl = document.getElementById('email-html-' + key);
-            const textTpl = document.getElementById('email-text-' + key);
-            const html = htmlTpl ? htmlTpl.innerHTML.trim() : '';
-            const text = textTpl ? textTpl.content.textContent.trim() : '';
             const label = button.getAttribute('data-copy-label') || '';
             const labelEl = button.querySelector('[data-copy-button-text]');
-            if (!html && !text) return;
-            const ok = await copyHtmlToClipboard(html || text, text || html);
-            if (ok) {
-                if (labelEl) labelEl.textContent = 'Copié ✓';
-                button.setAttribute('data-copied', 'true');
-                announceCopy((label ? label + ' : ' : '') + 'contenu copié pour email.');
-                window.setTimeout(function() {
-                    if (labelEl) labelEl.textContent = 'Copier le mois';
-                    button.removeAttribute('data-copied');
-                }, 2000);
-            } else {
-                announceCopy('Copie impossible. Sélectionnez le texte du mois et copiez-le manuellement.');
-                if (labelEl) labelEl.textContent = 'Copie impossible';
-                window.setTimeout(function() {
-                    if (labelEl) labelEl.textContent = 'Copier le mois';
-                }, 2500);
-            }
+            copyBlockToClipboard(key, label, button, labelEl, function() {
+                return 'Copier le mois';
+            });
         });
     });
+    if (copyAllButton) {
+        copyAllButton.addEventListener('click', function() {
+            const info = activeMonthInfo();
+            const key = info && info.key ? 'month-' + info.key : 'all';
+            const label = info && info.label
+                ? info.label + ' (toutes communes)'
+                : 'Tout le trimestre';
+            copyBlockToClipboard(key, label, copyAllButton, copyAllText, function() {
+                return activeMonth ? 'Copier tout le mois' : 'Copier tout le trimestre';
+            });
+        });
+    }
 });
 </script>
 {% endblock %}

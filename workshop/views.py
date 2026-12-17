@@ -2524,9 +2524,9 @@ def _format_workshop_date_fr(workshop):
 
 
 def _format_workshop_time_fr(workshop):
-    """Formate le créneau d'un atelier : « 14h – 16h »."""
+    """Formate le créneau d'un atelier : « 14h à 16h »."""
     return (
-        f"{_format_time_fr(workshop.start_time)} – "
+        f"{_format_time_fr(workshop.start_time)} à "
         f"{_format_time_fr(workshop.end_time)}"
     )
 
@@ -2751,6 +2751,45 @@ def workshop_quarter(request):
         quarter_program.append(loc_entry)
     program_total = sum(item["count"] for item in quarter_program)
 
+    # Vue mois par mois, toutes communes confondues (filtre + copie globale).
+    months_map = {}
+    for loc_entry in quarter_program:
+        for month_entry in loc_entry["months"]:
+            key = (month_entry["year"], month_entry["month"])
+            global_month = months_map.setdefault(
+                key,
+                {
+                    "month": month_entry["month"],
+                    "year": month_entry["year"],
+                    "label": month_entry["label"],
+                    "locations": [],
+                    "count": 0,
+                },
+            )
+            global_month["locations"].append(
+                {
+                    "id": loc_entry["id"],
+                    "name": loc_entry["name"],
+                    "city": loc_entry["city"],
+                    "color": loc_entry["color"],
+                    "workshops": month_entry["workshops"],
+                }
+            )
+            global_month["count"] += len(month_entry["workshops"])
+    program_months = [months_map[key] for key in sorted(months_map)]
+    program_month_counts = {
+        item["month"]: item["count"] for item in program_months
+    }
+    program_month_filters = [
+        {
+            "month": month_data["month"],
+            "year": year,
+            "label": month_data["label"],
+            "count": program_month_counts.get(month_data["month"], 0),
+        }
+        for month_data in quarter_months
+    ]
+
     if quarter == 1:
         prev_year, prev_quarter = year - 1, 4
     else:
@@ -2780,6 +2819,8 @@ def workshop_quarter(request):
         "legend": legend,
         "quarter_program": quarter_program,
         "program_total": program_total,
+        "program_months": program_months,
+        "program_month_filters": program_month_filters,
         "total_displayed": total_displayed,
         "available_years": available_years,
         "prev_year": prev_year,
