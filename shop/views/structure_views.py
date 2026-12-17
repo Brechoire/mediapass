@@ -313,6 +313,7 @@ def structure_validate(request, pk):
         return HttpResponseNotAllowed(["POST"])
     structure = get_object_or_404(Structure, pk=pk)
     structure.is_registered = True
+    structure.valid = True
     structure.save()
 
     from notifications.email_service import send_notification

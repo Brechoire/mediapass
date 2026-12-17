@@ -79,6 +79,16 @@ class StructureForm(forms.ModelForm):
             "valid": "Valider la structure",
         }
 
+    def save(self, commit=True):
+        """Une structure validée est aussi marquée comme inscrite."""
+        structure = super().save(commit=False)
+        if structure.valid:
+            structure.is_registered = True
+        if commit:
+            structure.save()
+            self.save_m2m()
+        return structure
+
 
 class StructureRegisterForm(forms.ModelForm):
     """Formulaire pour l'inscription d'une nouvelle structure.

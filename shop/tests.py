@@ -922,6 +922,107 @@ class StructureUpdateViewTests(TestCase):
         self.assertContains(response, "color-preview")
 
 
+class StructureValidationTests(TestCase):
+    """Tests de la validation des structures et de la pastille en attente."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="structure_admin", password="pass", is_staff=True
+        )
+        self.client.login(username="structure_admin", password="pass")
+        self.pending = Structure.objects.create(
+            name="Structure en attente",
+            address="1 Rue",
+            city="Paris",
+            email="pending@test.com",
+            zip_code="75001",
+            country="France",
+            valid=False,
+            is_registered=False,
+        )
+
+    def pending_count(self):
+        from django.test import RequestFactory
+
+        from shop.context_processors import count_pending_structures
+
+        request = RequestFactory().get("/")
+        request.user = self.user
+        return count_pending_structures(request)["pending_count"]
+
+    def test_pending_structure_counted(self):
+        self.assertEqual(self.pending_count(), 1)
+
+    def test_count_not_cached_after_validation(self):
+        self.assertEqual(self.pending_count(), 1)
+        self.pending.valid = True
+        self.pending.is_registered = True
+        self.pending.save()
+        self.assertEqual(self.pending_count(), 0)
+
+    def test_legacy_active_structure_not_counted_pending(self):
+        self.pending.valid = True
+        self.pending.is_registered = False
+        self.pending.save()
+        self.assertEqual(self.pending_count(), 0)
+
+    def test_deactivated_registered_structure_not_counted_pending(self):
+        self.pending.valid = False
+        self.pending.is_registered = True
+        self.pending.save()
+        self.assertEqual(self.pending_count(), 0)
+
+    def test_validate_view_marks_structure_active_and_registered(self):
+        response = self.client.post(
+            reverse("structure_validate", args=[self.pending.pk])
+        )
+        self.assertRedirects(response, reverse("structure_list"))
+        self.pending.refresh_from_db()
+        self.assertTrue(self.pending.is_registered)
+        self.assertTrue(self.pending.valid)
+        self.assertEqual(self.pending_count(), 0)
+
+    def test_update_with_valid_checked_registers_structure(self):
+        response = self.client.post(
+            reverse("structure_update", args=[self.pending.pk]),
+            {
+                "name": self.pending.name,
+                "email": self.pending.email,
+                "address": self.pending.address,
+                "city": self.pending.city,
+                "zip_code": self.pending.zip_code,
+                "color": "#4a6fa5",
+                "valid": "on",
+            },
+        )
+        self.assertRedirects(response, reverse("structure_list"))
+        self.pending.refresh_from_db()
+        self.assertTrue(self.pending.valid)
+        self.assertTrue(self.pending.is_registered)
+        self.assertEqual(self.pending_count(), 0)
+
+    def test_update_deactivating_keeps_registered(self):
+        self.pending.valid = True
+        self.pending.is_registered = True
+        self.pending.save()
+        response = self.client.post(
+            reverse("structure_update", args=[self.pending.pk]),
+            {
+                "name": self.pending.name,
+                "email": self.pending.email,
+                "address": self.pending.address,
+                "city": self.pending.city,
+                "zip_code": self.pending.zip_code,
+                "color": "#4a6fa5",
+            },
+        )
+        self.assertRedirects(response, reverse("structure_list"))
+        self.pending.refresh_from_db()
+        self.assertFalse(self.pending.valid)
+        self.assertTrue(self.pending.is_registered)
+        self.assertEqual(self.pending_count(), 0)
+
+
 class StructureCreateViewTests(TestCase):
     """Tests pour la vue structure_create."""
 

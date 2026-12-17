@@ -19,11 +19,13 @@ def reservation_count(request):
 def count_pending_structures(request):
     if not request.user.is_authenticated:
         return {"pending_count": 0}
-    count = cache.get_or_set(
-        "pending_structures_count",
-        Structure.objects.filter(valid=False).count(),
-        300,
-    )
+    # Requête directe sans cache : le count est indexé et le cache sans
+    # invalidation affichait une pastille périmée après validation.
+    # Une structure en attente n'est ni validée ni inscrite (une structure
+    # active déjà validée n'est pas en attente).
+    count = Structure.objects.filter(
+        valid=False, is_registered=False
+    ).count()
     return {"pending_count": count}
 
 
