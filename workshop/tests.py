@@ -2952,11 +2952,15 @@ class WorkshopQuarterViewTests(TestCase):
         self.assertEqual(item["date_display"], "Du 20 au 25 janvier")
         self.assertEqual(item["time_display"], "14h à 16h30")
         self.assertEqual(item["type_display"], "Expo")
+        self.assertTrue(item["show_type_badge"])
         self.assertEqual(item["age_display"], "De 6 à 12 ans")
         self.assertEqual(item["summary"], "Une expo sur le numérique.")
         self.assertEqual(item["booking_info"], "Entrée libre")
         first_item = program[0]["months"][0]["workshops"][0]
+        self.assertFalse(first_item["show_type_badge"])
         self.assertEqual(first_item["age_display"], "Tout public")
+        self.assertContains(response, ">Expo</span>")
+        self.assertContains(response, "(Expo)")
 
     def test_quarter_program_excludes_class_welcome(self):
         self.login()
@@ -3050,6 +3054,8 @@ class WorkshopQuarterViewTests(TestCase):
         self.assertContains(response, "À partir de 8 ans")
         self.assertContains(response, "Atelier Résumé")
         self.assertNotContains(response, "— Atelier —")
+        self.assertNotContains(response, ">Atelier</span>")
+        self.assertNotContains(response, "Atelier Résumé (Atelier)")
 
     def test_program_months_combine_all_locations(self):
         Workshop.objects.create(

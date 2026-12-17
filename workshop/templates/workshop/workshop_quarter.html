@@ -214,7 +214,9 @@
                         {% for item in month.workshops %}
                         <li class="border-l-2 pl-3" style="border-color: {{ loc.color }};">
                             <div class="flex flex-wrap items-center gap-2">
+                                {% if item.show_type_badge %}
                                 <span class="inline-flex items-center rounded-full bg-[#e8eef7] px-2 py-0.5 text-xs font-medium text-[#4a6fa5]">{{ item.type_display }}</span>
+                                {% endif %}
                                 <a href="{{ item.detail_url }}" class="text-sm font-semibold text-[#1e293b] hover:text-[#4a6fa5] hover:underline">{{ item.name }}</a>
                             </div>
                             <p class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#5a6f80]">
