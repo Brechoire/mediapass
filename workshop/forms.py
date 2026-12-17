@@ -13,7 +13,7 @@ from app.validators import (
 )
 from .conflicts import conflict_message, find_workshop_conflicts
 from .images import optimize_workshop_image
-from .models import Location, Workshop
+from .models import EVENT_TYPE_CHOICES, Location, Workshop
 from .naming import normalize_workshop_name, resolve_workshop_name
 from .recurrence import (
     MAX_RECURRENCE_COUNT,
@@ -149,6 +149,27 @@ class WorkshopForm(forms.ModelForm):
         required=False,
         widget=forms.CheckboxInput(),
         label="Demander une affiche ?",
+    )
+    event_type = forms.ChoiceField(
+        choices=EVENT_TYPE_CHOICES,
+        initial="atelier",
+        required=False,
+        widget=forms.Select(),
+        label="Type",
+        help_text="Type d'animation affiché dans la vue trimestrielle.",
+    )
+    summary = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2, "maxlength": 280}),
+        label="Résumé court",
+        help_text="Deux lignes maximum, affiché dans la vue trimestrielle.",
+    )
+    booking_info = forms.CharField(
+        required=False,
+        widget=forms.TextInput(
+            attrs={"placeholder": "Ex. Sur inscription au 03 27 … ou Entrée libre"}
+        ),
+        label="Modalités de réservation",
     )
     observations = forms.CharField(
         required=False,
@@ -349,6 +370,10 @@ class WorkshopForm(forms.ModelForm):
             self.cleaned_data.get("recurrence_count"),
         )
 
+    def clean_event_type(self):
+        """Champ absent (anciens envois) = Atelier par défaut."""
+        return self.cleaned_data.get("event_type") or "atelier"
+
     def clean_is_all_ages(self):
         """Champ absent (anciens envois) = Tout public par défaut."""
         if "is_all_ages" not in (self.data or {}):
@@ -397,6 +422,9 @@ class WorkshopForm(forms.ModelForm):
             "number_registered",
             "number_attendees",
             "class_welcome",
+            "event_type",
+            "summary",
+            "booking_info",
             "is_all_ages",
             "min_age",
             "max_age",
@@ -471,6 +499,9 @@ class WorkshopForm(forms.ModelForm):
                     number_registered=first.number_registered,
                     number_attendees=first.number_attendees,
                     class_welcome=first.class_welcome,
+                    event_type=first.event_type,
+                    summary=first.summary,
+                    booking_info=first.booking_info,
                     is_all_ages=first.is_all_ages,
                     min_age=first.min_age,
                     max_age=first.max_age,

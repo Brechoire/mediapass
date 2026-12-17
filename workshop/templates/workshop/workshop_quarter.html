@@ -150,6 +150,99 @@
     <p class="text-xs text-[#5a6f80] mt-4 print:hidden">Astuce : cliquez sur un lieu dans la légende pour n'afficher que ses ateliers. Les couleurs se modifient depuis <a class="text-[#4a6fa5] hover:underline" href="{% url 'location_list' %}">la liste des lieux</a>.</p>
 </section>
 
+<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-6 print:pb-2 print:px-0" aria-labelledby="program-title">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+        <h2 id="program-title" class="text-lg font-semibold text-[#1e293b]">
+            <i class="bx bx-list-ul mr-1.5 text-[#4a6fa5]" aria-hidden="true"></i> Lieux
+            <span class="font-normal text-sm text-[#5a6f80]">— programme du trimestre par lieu et par mois</span>
+        </h2>
+        {% if program_total %}
+        <span class="text-xs font-medium bg-[#e8eef7] text-[#4a6fa5] px-2 py-0.5 rounded-full self-start sm:self-auto">{{ program_total }} animation{{ program_total|pluralize }}</span>
+        {% endif %}
+    </div>
+    {% if quarter_program %}
+    <div class="space-y-3">
+        {% for loc in quarter_program %}
+        <details open data-location-block="{{ loc.id }}" class="group bg-white rounded-2xl border border-[#dce3ef] shadow-sm overflow-hidden print:shadow-none print:break-inside-avoid">
+            <summary class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:bg-[#f8f9fc] transition-colors">
+                <span class="flex items-center gap-2.5 min-w-0">
+                    <span class="program-dot w-3 h-3 rounded-full shrink-0" style="background-color: {{ loc.color }};" aria-hidden="true"></span>
+                    <span class="font-semibold text-[#1e293b] truncate">{{ loc.name }}</span>
+                    {% if loc.city %}<span class="text-sm text-[#5a6f80] truncate">· {{ loc.city }}</span>{% endif %}
+                </span>
+                <span class="flex items-center gap-2 shrink-0">
+                    <span class="text-xs font-medium bg-[#e8eef7] text-[#4a6fa5] px-2 py-0.5 rounded-full">{{ loc.count }} animation{{ loc.count|pluralize }}</span>
+                    <i class="bx bx-chevron-down text-xl text-[#5a6f80] transition-transform group-open:rotate-180" aria-hidden="true"></i>
+                </span>
+            </summary>
+            <div class="border-t border-[#dce3ef] divide-y divide-[#edf1f7]">
+                {% for month in loc.months %}
+                <div class="p-4 sm:p-5" data-program-month>
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                        <h3 class="font-semibold text-[#4a6fa5]">{{ month.label }} {{ month.year }}</h3>
+                        <button type="button"
+                            data-copy-month
+                            data-copy-key="{{ loc.id }}-{{ month.month }}-{{ month.year }}"
+                            data-copy-label="{{ loc.name|escape }} — {{ month.label }} {{ month.year }}"
+                            class="print:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#dce3ef] bg-white text-xs font-medium text-[#4a6fa5] hover:bg-[#e8eef7] transition-colors focus:outline-none focus:ring-2 focus:ring-[#4a6fa5] focus:ring-offset-1">
+                            <i class="bx bx-copy" aria-hidden="true"></i>
+                            <span data-copy-button-text>Copier le mois</span>
+                        </button>
+                    </div>
+                    <ul class="space-y-4">
+                        {% for item in month.workshops %}
+                        <li class="border-l-2 pl-3" style="border-color: {{ loc.color }};">
+                            <p class="text-sm text-[#1e293b] flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                                <span class="font-medium">{{ item.date_display }}</span>
+                                <span class="text-[#b0bedb]" aria-hidden="true">–</span>
+                                <span>{{ item.time_display }}</span>
+                                <span class="text-[#b0bedb]" aria-hidden="true">–</span>
+                                <span class="inline-flex items-center rounded-full bg-[#e8eef7] px-2 py-0.5 text-xs font-medium text-[#4a6fa5]">{{ item.type_display }}</span>
+                                <span class="text-[#b0bedb]" aria-hidden="true">–</span>
+                                <a href="{{ item.detail_url }}" class="font-semibold text-[#1e293b] hover:text-[#4a6fa5] hover:underline">{{ item.name }}</a>
+                            </p>
+                            {% if item.summary %}
+                            <p class="text-sm text-[#5a6f80] mt-1 line-clamp-2">{{ item.summary }}</p>
+                            {% endif %}
+                            {% if item.booking_info %}
+                            <p class="text-xs text-[#1e293b] mt-1">
+                                <span class="font-semibold">Réservation :</span> {{ item.booking_info }}
+                            </p>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <template id="email-html-{{ loc.id }}-{{ month.month }}-{{ month.year }}" data-copy-kind="html">
+<div style="font-family: Arial, Helvetica, sans-serif; color: #1e293b;">
+  <h2 style="margin: 0 0 12px; font-size: 18px; color: #4a6fa5;">{{ loc.name }} — {{ month.label }} {{ month.year }}</h2>
+  {% for item in month.workshops %}
+  <div style="margin: 0 0 14px;">
+    <p style="margin: 0 0 4px; font-size: 14px; line-height: 1.4;"><strong>{{ item.date_display }} — {{ item.time_display }} — {{ item.type_display }} — {{ item.name }}</strong></p>
+    {% if item.summary %}<p style="margin: 0 0 4px; font-size: 13px; line-height: 1.4; color: #475569;">{{ item.summary }}</p>{% endif %}
+    {% if item.booking_info %}<p style="margin: 0; font-size: 13px; line-height: 1.4;"><strong>Réservation :</strong> {{ item.booking_info }}</p>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+                    </template>
+                    <template id="email-text-{{ loc.id }}-{{ month.month }}-{{ month.year }}" data-copy-kind="text">{{ loc.name }} — {{ month.label }} {{ month.year }}
+{% for item in month.workshops %}
+{{ item.date_display }} — {{ item.time_display }} — {{ item.type_display }} — {{ item.name }}{% if item.summary %}
+{{ item.summary }}{% endif %}{% if item.booking_info %}
+Réservation : {{ item.booking_info }}{% endif %}
+
+{% endfor %}</template>
+                </div>
+                {% endfor %}
+            </div>
+        </details>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-sm text-[#5a6f80] bg-white rounded-2xl border border-[#dce3ef] p-4">Aucune animation sur ce trimestre.</p>
+    {% endif %}
+    <p id="copy-status" class="sr-only" role="status" aria-live="polite"></p>
+</section>
+
 <div id="month-modal" class="hidden fixed inset-0 z-50 print:hidden" role="dialog" aria-modal="true" aria-labelledby="month-modal-title">
     <div data-modal-backdrop class="absolute inset-0 bg-slate-900/60"></div>
     <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
@@ -177,6 +270,7 @@
     header, nav, footer { display: none !important; }
     section { break-inside: avoid; }
     [data-event-badge] { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .program-dot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 [data-event-badge].is-dimmed { opacity: 0.15; }
 [data-legend-button].is-active { outline: 2px solid #4a6fa5; outline-offset: 1px; }
@@ -206,6 +300,10 @@ document.addEventListener('DOMContentLoaded', function() {
             const match = !activeId || badge.dataset.locationId === activeId;
             badge.classList.toggle('is-dimmed', !match);
             badge.style.display = (!match && activeId) ? 'none' : '';
+        });
+        document.querySelectorAll('[data-location-block]').forEach(function(block) {
+            const match = !activeId || block.dataset.locationBlock === activeId;
+            block.classList.toggle('hidden', !match);
         });
         buttons.forEach(function(button) {
             const isActive = activeId && button.dataset.locationId === activeId;
@@ -426,6 +524,96 @@ document.addEventListener('DOMContentLoaded', function() {
             if (e.key === 'Escape') hide();
         });
     }
+
+    // Copie d'un bloc lieu × mois au format HTML enrichi (collable dans un
+    // email) avec repli texte brut.
+    const copyStatus = document.getElementById('copy-status');
+    const announceCopy = function(message) {
+        if (!copyStatus) return;
+        copyStatus.textContent = '';
+        window.setTimeout(function() { copyStatus.textContent = message; }, 50);
+    };
+    const copyHtmlToClipboard = async function(html, text) {
+        if (navigator.clipboard && window.ClipboardItem) {
+            try {
+                await navigator.clipboard.write([
+                    new ClipboardItem({
+                        'text/html': new Blob([html], { type: 'text/html' }),
+                        'text/plain': new Blob([text], { type: 'text/plain' }),
+                    }),
+                ]);
+                return true;
+            } catch (err) { /* repli ci-dessous */ }
+        }
+        // Repli compatible HTTP : sélection d'un conteneur HTML temporaire.
+        try {
+            const container = document.createElement('div');
+            container.contentEditable = 'true';
+            container.style.position = 'fixed';
+            container.style.left = '-9999px';
+            container.style.top = '0';
+            container.innerHTML = html;
+            document.body.appendChild(container);
+            const range = document.createRange();
+            range.selectNodeContents(container);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            const ok = document.execCommand('copy');
+            selection.removeAllRanges();
+            container.remove();
+            if (ok) return true;
+        } catch (err) { /* repli texte ci-dessous */ }
+        // Dernier repli : texte brut.
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+                return true;
+            }
+        } catch (err) { /* repli textarea */ }
+        try {
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.setAttribute('readonly', '');
+            area.style.position = 'fixed';
+            area.style.left = '-9999px';
+            document.body.appendChild(area);
+            area.select();
+            const ok = document.execCommand('copy');
+            area.remove();
+            return ok;
+        } catch (err) {
+            return false;
+        }
+    };
+    document.querySelectorAll('[data-copy-month]').forEach(function(button) {
+        button.addEventListener('click', async function() {
+            const key = button.getAttribute('data-copy-key');
+            const htmlTpl = document.getElementById('email-html-' + key);
+            const textTpl = document.getElementById('email-text-' + key);
+            const html = htmlTpl ? htmlTpl.innerHTML.trim() : '';
+            const text = textTpl ? textTpl.content.textContent.trim() : '';
+            const label = button.getAttribute('data-copy-label') || '';
+            const labelEl = button.querySelector('[data-copy-button-text]');
+            if (!html && !text) return;
+            const ok = await copyHtmlToClipboard(html || text, text || html);
+            if (ok) {
+                if (labelEl) labelEl.textContent = 'Copié ✓';
+                button.setAttribute('data-copied', 'true');
+                announceCopy((label ? label + ' : ' : '') + 'contenu copié pour email.');
+                window.setTimeout(function() {
+                    if (labelEl) labelEl.textContent = 'Copier le mois';
+                    button.removeAttribute('data-copied');
+                }, 2000);
+            } else {
+                announceCopy('Copie impossible. Sélectionnez le texte du mois et copiez-le manuellement.');
+                if (labelEl) labelEl.textContent = 'Copie impossible';
+                window.setTimeout(function() {
+                    if (labelEl) labelEl.textContent = 'Copier le mois';
+                }, 2500);
+            }
+        });
+    });
 });
 </script>
 {% endblock %}

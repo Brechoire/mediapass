@@ -71,6 +71,7 @@ class WorkshopAdmin(admin.ModelAdmin):
     list_display = (
         "name",
         "location",
+        "event_type",
         "date",
         "start_time",
         "end_time",
@@ -79,6 +80,7 @@ class WorkshopAdmin(admin.ModelAdmin):
     )
     list_filter = (
         "location",
+        "event_type",
         "date",
         "poster_required",
         "class_welcome",
@@ -105,6 +107,10 @@ class WorkshopAdmin(admin.ModelAdmin):
                     "description_poster_valide",
                 )
             },
+        ),
+        (
+            "Programme / communication",
+            {"fields": ("event_type", "summary", "booking_info")},
         ),
         (
             "Dates et horaires",

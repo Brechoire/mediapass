@@ -1498,6 +1498,9 @@ def _workshop_create_initial(request):
                     "is_all_ages": source.is_all_ages,
                     "min_age": source.min_age,
                     "max_age": source.max_age,
+                    "event_type": source.event_type,
+                    "summary": source.summary,
+                    "booking_info": source.booking_info,
                     "observations": source.observations,
                     "number_registered": 0,
                     "number_attendees": 0,
@@ -2477,6 +2480,56 @@ QUARTER_MONTH_NAMES = [
 
 QUARTER_WEEKDAY_NAMES = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
 
+QUARTER_WEEKDAY_FULL_NAMES = [
+    "Lundi",
+    "Mardi",
+    "Mercredi",
+    "Jeudi",
+    "Vendredi",
+    "Samedi",
+    "Dimanche",
+]
+
+
+def _format_time_fr(value):
+    """Formate une heure à la française : 14h ou 14h30."""
+    if value.minute:
+        return f"{value.hour}h{value.minute:02d}"
+    return f"{value.hour}h"
+
+
+def _format_workshop_date_fr(workshop):
+    """Formate la date d'un atelier pour la vue trimestrielle.
+
+    Atelier simple : « Mercredi 16 décembre ».
+    Atelier multi-jours : « Du 2 au 6 décembre ».
+    """
+    start = workshop.date
+    end = workshop.date_end
+    if end and end != start:
+        start_month = QUARTER_MONTH_NAMES[start.month - 1].lower()
+        end_month = QUARTER_MONTH_NAMES[end.month - 1].lower()
+        if start.year == end.year and start.month == end.month:
+            return f"Du {start.day} au {end.day} {end_month}"
+        if start.year == end.year:
+            return f"Du {start.day} {start_month} au {end.day} {end_month}"
+        return (
+            f"Du {start.day} {start_month} {start.year} "
+            f"au {end.day} {end_month} {end.year}"
+        )
+    return (
+        f"{QUARTER_WEEKDAY_FULL_NAMES[start.weekday()]} {start.day} "
+        f"{QUARTER_MONTH_NAMES[start.month - 1].lower()}"
+    )
+
+
+def _format_workshop_time_fr(workshop):
+    """Formate le créneau d'un atelier : « 14h – 16h »."""
+    return (
+        f"{_format_time_fr(workshop.start_time)} – "
+        f"{_format_time_fr(workshop.end_time)}"
+    )
+
 
 def _text_color_for_bg(hex_color):
     """Retourne #ffffff ou #1e293b selon la luminance du fond."""
@@ -2643,6 +2696,61 @@ def workshop_quarter(request):
         locations_in_quarter.values(), key=lambda item: item["name"].lower()
     )
 
+    # Programme copiable : lieux > mois > animations (chaque atelier est
+    # placé dans le premier mois du trimestre qu'il occupe).
+    programme_by_location = {}
+    for workshop in workshops:
+        month_start = max(workshop.date, first_day)
+        month_key = (month_start.year, month_start.month)
+        location = workshop.location
+        if location is None:
+            continue
+        location_color = getattr(location, "color", None) or "#4a6fa5"
+        loc_entry = programme_by_location.setdefault(
+            location.pk,
+            {
+                "id": location.pk,
+                "name": location.name,
+                "city": location.city,
+                "color": location_color,
+                "text_color": _text_color_for_bg(location_color),
+                "months": {},
+                "count": 0,
+            },
+        )
+        month_entry = loc_entry["months"].setdefault(
+            month_key,
+            {
+                "month": month_start.month,
+                "year": month_start.year,
+                "label": QUARTER_MONTH_NAMES[month_start.month - 1],
+                "workshops": [],
+            },
+        )
+        month_entry["workshops"].append(
+            {
+                "id": workshop.pk,
+                "name": workshop.name,
+                "date_display": _format_workshop_date_fr(workshop),
+                "time_display": _format_workshop_time_fr(workshop),
+                "type_display": workshop.get_event_type_display(),
+                "summary": workshop.summary,
+                "booking_info": workshop.booking_info,
+                "detail_url": reverse("workshop_detail", args=[workshop.pk]),
+            }
+        )
+        loc_entry["count"] += 1
+
+    quarter_program = []
+    for loc_entry in sorted(
+        programme_by_location.values(), key=lambda item: item["name"].lower()
+    ):
+        loc_entry["months"] = [
+            loc_entry["months"][key] for key in sorted(loc_entry["months"])
+        ]
+        quarter_program.append(loc_entry)
+    program_total = sum(item["count"] for item in quarter_program)
+
     if quarter == 1:
         prev_year, prev_quarter = year - 1, 4
     else:
@@ -2670,6 +2778,8 @@ def workshop_quarter(request):
         "quarter_months": quarter_months,
         "weekday_names": QUARTER_WEEKDAY_NAMES,
         "legend": legend,
+        "quarter_program": quarter_program,
+        "program_total": program_total,
         "total_displayed": total_displayed,
         "available_years": available_years,
         "prev_year": prev_year,

@@ -2688,6 +2688,113 @@ class WorkshopImageOptimizationTests(SimpleTestCase):
         self.assertIs(optimize_workshop_image(upload), upload)
 
 
+class WorkshopProgrammeFieldsTests(TestCase):
+    """Tests des champs Type / résumé / réservation du programme."""
+
+    def setUp(self):
+        self.location = Location.objects.create(
+            name="Médiathèque Test",
+            address="1 Rue",
+            city="Paris",
+            zip_code="75001",
+        )
+        self.user = User.objects.create_user(
+            username="programme_admin", password="pass", is_staff=True
+        )
+        self.client.login(username="programme_admin", password="pass")
+
+    def data(self, **overrides):
+        payload = {
+            "name": "Atelier Expo",
+            "location": self.location.pk,
+            "date": "2026-12-10",
+            "start_time": "14:00",
+            "end_time": "16:00",
+            "event_type": "expo",
+            "summary": "Une expo interactive sur le numérique.",
+            "booking_info": "Sur inscription au 03 27 00 00 00",
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_defaults_for_legacy_workshop(self):
+        workshop = Workshop.objects.create(
+            name="Ancien atelier",
+            location=self.location,
+            date=date(2026, 12, 11),
+            start_time="14:00",
+            end_time="16:00",
+            poster_required=False,
+        )
+        self.assertEqual(workshop.event_type, "atelier")
+        self.assertEqual(workshop.summary, "")
+        self.assertEqual(workshop.booking_info, "")
+
+    def test_form_displays_programme_fields(self):
+        response = self.client.get(reverse("workshop_create"))
+        self.assertContains(response, 'name="event_type"')
+        self.assertContains(response, 'name="summary"')
+        self.assertContains(response, 'name="booking_info"')
+        self.assertContains(response, "Résumé court")
+        self.assertContains(response, "Modalités de réservation")
+
+    def test_create_saves_programme_fields(self):
+        response = self.client.post(reverse("workshop_create"), self.data())
+        self.assertRedirects(response, reverse("workshop_list"))
+        workshop = Workshop.objects.get(name="Atelier Expo")
+        self.assertEqual(workshop.event_type, "expo")
+        self.assertEqual(
+            workshop.summary, "Une expo interactive sur le numérique."
+        )
+        self.assertEqual(
+            workshop.booking_info, "Sur inscription au 03 27 00 00 00"
+        )
+
+    def test_form_rejects_unknown_event_type(self):
+        response = self.client.post(
+            reverse("workshop_create"), self.data(event_type="inconnu")
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("event_type", response.context["form"].errors)
+
+    def test_series_copies_programme_fields(self):
+        response = self.client.post(
+            reverse("workshop_create"),
+            self.data(recurrence=RECURRENCE_WEEKLY, recurrence_count="2"),
+        )
+        self.assertRedirects(response, reverse("workshop_list"))
+        workshops = list(Workshop.objects.order_by("series_index"))
+        self.assertEqual(len(workshops), 2)
+        for workshop in workshops:
+            self.assertEqual(workshop.event_type, "expo")
+            self.assertEqual(
+                workshop.summary, "Une expo interactive sur le numérique."
+            )
+            self.assertEqual(
+                workshop.booking_info, "Sur inscription au 03 27 00 00 00"
+            )
+
+    def test_duplicate_prefills_programme_fields(self):
+        workshop = Workshop.objects.create(
+            name="Atelier à dupliquer",
+            location=self.location,
+            date=date(2026, 12, 10),
+            start_time="14:00",
+            end_time="16:00",
+            poster_required=False,
+            event_type="rencontre",
+            summary="Résumé",
+            booking_info="Entrée libre",
+        )
+        response = self.client.get(
+            f"{reverse('workshop_create')}?from={workshop.pk}"
+        )
+        form = response.context["form"]
+        self.assertEqual(form.initial["event_type"], "rencontre")
+        self.assertEqual(form.initial["summary"], "Résumé")
+        self.assertEqual(form.initial["booking_info"], "Entrée libre")
+
+
 class WorkshopQuarterViewTests(TestCase):
     """Tests de la vue trimestrielle des ateliers classiques."""
 
@@ -2807,6 +2914,132 @@ class WorkshopQuarterViewTests(TestCase):
             location.full_clean()
         location.color = "#ec4899"
         location.full_clean()
+
+    def test_quarter_program_groups_by_location_then_month(self):
+        Workshop.objects.create(
+            name="Expo Numérique",
+            location=self.loc_other,
+            date=date(2026, 1, 20),
+            date_end=date(2026, 1, 25),
+            start_time="14:00",
+            end_time="16:30",
+            event_type="expo",
+            summary="Une expo sur le numérique.",
+            booking_info="Entrée libre",
+            poster_required=False,
+            class_welcome=False,
+        )
+        self.login()
+        response = self.client.get(
+            reverse("workshop_quarter"),
+            {"annee": "2026", "trimestre": "1"},
+        )
+        program = response.context["quarter_program"]
+        self.assertEqual([loc["name"] for loc in program], ["Le 36", "Lieu B"])
+        self.assertEqual(program[1]["color"], "#4a6fa5")
+        self.assertEqual(
+            [month["month"] for month in program[1]["months"]], [1, 3]
+        )
+        january = program[1]["months"][0]
+        self.assertEqual(january["label"], "Janvier")
+        self.assertEqual(january["year"], 2026)
+        self.assertEqual(len(january["workshops"]), 1)
+        item = january["workshops"][0]
+        self.assertEqual(item["name"], "Expo Numérique")
+        self.assertEqual(item["date_display"], "Du 20 au 25 janvier")
+        self.assertEqual(item["time_display"], "14h – 16h30")
+        self.assertEqual(item["type_display"], "Expo")
+        self.assertEqual(item["summary"], "Une expo sur le numérique.")
+        self.assertEqual(item["booking_info"], "Entrée libre")
+
+    def test_quarter_program_excludes_class_welcome(self):
+        self.login()
+        response = self.client.get(
+            reverse("workshop_quarter"),
+            {"annee": "2026", "trimestre": "1"},
+        )
+        names = [
+            item["name"]
+            for loc in response.context["quarter_program"]
+            for month in loc["months"]
+            for item in month["workshops"]
+        ]
+        self.assertIn("Classique Janvier", names)
+        self.assertNotIn("Accueil classe Janvier", names)
+
+    def test_quarter_program_places_overlapping_workshop_once(self):
+        Workshop.objects.create(
+            name="Expo à cheval",
+            location=self.loc_other,
+            date=date(2025, 12, 20),
+            date_end=date(2026, 1, 10),
+            start_time="10:00",
+            end_time="11:00",
+            poster_required=False,
+            class_welcome=False,
+        )
+        self.login()
+        response = self.client.get(
+            reverse("workshop_quarter"),
+            {"annee": "2026", "trimestre": "1"},
+        )
+        lieu_b = next(
+            loc
+            for loc in response.context["quarter_program"]
+            if loc["name"] == "Lieu B"
+        )
+        self.assertEqual(
+            [month["month"] for month in lieu_b["months"]], [1, 3]
+        )
+        january_items = lieu_b["months"][0]["workshops"]
+        self.assertEqual(
+            [item["name"] for item in january_items], ["Expo à cheval"]
+        )
+        self.assertEqual(
+            january_items[0]["date_display"],
+            "Du 20 décembre 2025 au 10 janvier 2026",
+        )
+        all_names = [
+            item["name"]
+            for month in lieu_b["months"]
+            for item in month["workshops"]
+        ]
+        self.assertEqual(all_names.count("Expo à cheval"), 1)
+
+    def test_quarter_template_renders_programme_and_copy_controls(self):
+        Workshop.objects.create(
+            name="Atelier Résumé",
+            location=self.loc_anor,
+            date=date(2026, 2, 10),
+            start_time="14:00",
+            end_time="16:00",
+            event_type="atelier",
+            summary="Résumé court visible.",
+            booking_info="Sur inscription",
+            poster_required=False,
+            class_welcome=False,
+        )
+        self.login()
+        response = self.client.get(
+            reverse("workshop_quarter"),
+            {"annee": "2026", "trimestre": "1"},
+        )
+        self.assertContains(
+            response, "programme du trimestre par lieu et par mois"
+        )
+        self.assertContains(response, "data-location-block")
+        self.assertContains(response, "data-copy-key")
+        self.assertContains(response, "Copier le mois")
+        self.assertContains(response, "email-html-")
+        self.assertContains(response, "email-text-")
+        self.assertContains(response, "Résumé court visible.")
+        self.assertContains(response, "Sur inscription")
+        self.assertContains(
+            response,
+            "Mardi 10 février",  # single-day French date
+        )
+        self.assertContains(response, "14h – 16h")
+        self.assertContains(response, "— Atelier — Atelier Résumé")
 
 
 class WorkshopAgeRangeTests(TestCase):

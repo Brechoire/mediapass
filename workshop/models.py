@@ -137,6 +137,15 @@ class WorkshopName(models.Model):
         super().save(*args, **kwargs)
 
 
+EVENT_TYPE_CHOICES = [
+    ("atelier", "Atelier"),
+    ("expo", "Expo"),
+    ("spectacle", "Spectacle"),
+    ("rencontre", "Rencontre"),
+    ("autre", "Autre"),
+]
+
+
 class Workshop(models.Model):
     """Modèle représentant un atelier.
 
@@ -152,6 +161,9 @@ class Workshop(models.Model):
         number_registered (int): Nombre de personnes inscrites.
         number_attendees (int): Nombre de participants effectifs.
         class_welcome (bool): Indique si c'est un accueil de classe.
+        event_type (str): Type d'animation (atelier, expo, spectacle…).
+        summary (str): Court résumé affiché dans la vue trimestrielle.
+        booking_info (str): Modalités de réservation.
         instagram (bool): Publication sur Instagram.
         facebook (bool): Publication sur Facebook.
         mail (bool): Envoi par email.
@@ -225,6 +237,33 @@ class Workshop(models.Model):
         validators=[MinValueValidator(0)],
     )
     class_welcome = models.BooleanField(default=False, db_index=True)
+    event_type = models.CharField(
+        max_length=20,
+        choices=EVENT_TYPE_CHOICES,
+        default="atelier",
+        verbose_name="Type",
+        help_text=(
+            "Type d'animation affiché dans la vue trimestrielle et la "
+            "copie pour email."
+        ),
+    )
+    summary = models.CharField(
+        max_length=280,
+        blank=True,
+        default="",
+        verbose_name="Résumé court",
+        help_text=(
+            "Court résumé (deux lignes maximum) affiché dans la vue "
+            "trimestrielle."
+        ),
+    )
+    booking_info = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name="Modalités de réservation",
+        help_text="Ex. « Sur inscription au 03 27 … » ou « Entrée libre ».",
+    )
     is_all_ages = models.BooleanField(
         default=True,
         verbose_name="Tout public",
