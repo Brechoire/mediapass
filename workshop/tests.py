@@ -2928,6 +2928,9 @@ class WorkshopQuarterViewTests(TestCase):
             booking_info="Entrée libre",
             poster_required=False,
             class_welcome=False,
+            is_all_ages=False,
+            min_age=6,
+            max_age=12,
         )
         self.login()
         response = self.client.get(
@@ -2949,8 +2952,11 @@ class WorkshopQuarterViewTests(TestCase):
         self.assertEqual(item["date_display"], "Du 20 au 25 janvier")
         self.assertEqual(item["time_display"], "14h à 16h30")
         self.assertEqual(item["type_display"], "Expo")
+        self.assertEqual(item["age_display"], "De 6 à 12 ans")
         self.assertEqual(item["summary"], "Une expo sur le numérique.")
         self.assertEqual(item["booking_info"], "Entrée libre")
+        first_item = program[0]["months"][0]["workshops"][0]
+        self.assertEqual(first_item["age_display"], "Tout public")
 
     def test_quarter_program_excludes_class_welcome(self):
         self.login()
@@ -3018,6 +3024,8 @@ class WorkshopQuarterViewTests(TestCase):
             booking_info="Sur inscription",
             poster_required=False,
             class_welcome=False,
+            is_all_ages=False,
+            min_age=8,
         )
         self.login()
         response = self.client.get(
@@ -3039,6 +3047,7 @@ class WorkshopQuarterViewTests(TestCase):
             "Mardi 10 février",  # single-day French date
         )
         self.assertContains(response, "14h à 16h")
+        self.assertContains(response, "À partir de 8 ans")
         self.assertContains(response, "Atelier Résumé")
         self.assertNotContains(response, "— Atelier —")
 

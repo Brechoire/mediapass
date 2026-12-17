@@ -1,6 +1,6 @@
   <div style="margin: 0 0 14px;">
     <p style="margin: 0 0 4px; font-size: 14px; line-height: 1.4;"><strong>{{ item.name }}</strong> <span style="display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 9999px; background-color: #e8eef7; color: #4a6fa5; font-size: 12px; font-weight: 600;">{{ item.type_display }}</span></p>
-    <p style="margin: 0 0 4px; font-size: 13px; line-height: 1.4; color: #475569;">{{ item.date_display }} · {{ item.time_display }}</p>
+    <p style="margin: 0 0 4px; font-size: 13px; line-height: 1.4; color: #475569;">{{ item.date_display }} · {{ item.time_display }} · {{ item.age_display }}</p>
     {% if item.summary %}<p style="margin: 0 0 4px; font-size: 13px; line-height: 1.4; color: #475569;">{{ item.summary }}</p>{% endif %}
     {% if item.booking_info %}<p style="margin: 0; font-size: 13px; line-height: 1.4;"><strong>Réservation :</strong> {{ item.booking_info }}</p>{% endif %}
   </div>

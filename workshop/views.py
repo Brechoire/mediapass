@@ -2734,6 +2734,7 @@ def workshop_quarter(request):
                 "date_display": _format_workshop_date_fr(workshop),
                 "time_display": _format_workshop_time_fr(workshop),
                 "type_display": workshop.get_event_type_display(),
+                "age_display": workshop.age_range_display,
                 "summary": workshop.summary,
                 "booking_info": workshop.booking_info,
                 "detail_url": reverse("workshop_detail", args=[workshop.pk]),
