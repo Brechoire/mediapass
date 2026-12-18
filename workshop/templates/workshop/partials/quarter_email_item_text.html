@@ -1,4 +1,4 @@
-{{ item.name }}{% if item.show_type_badge %} ({{ item.type_display }}){% endif %}
+{{ item.name }}{% if item.is_class_welcome %} (Accueil de classe){% endif %}{% if item.show_type_badge %} ({{ item.type_display }}){% endif %}
 {{ item.date_display }} · {{ item.time_display }} · {{ item.age_display }}{% if item.summary %}
 {{ item.summary }}{% endif %}{% if item.booking_info %}
 Réservation : {{ item.booking_info }}{% endif %}

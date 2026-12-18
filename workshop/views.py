@@ -2490,6 +2490,30 @@ QUARTER_WEEKDAY_FULL_NAMES = [
     "Dimanche",
 ]
 
+QUARTER_TYPE_CLASSIQUES = "classiques"
+QUARTER_TYPE_ACCUEILS = "accueils"
+QUARTER_TYPE_TOUS = "tous"
+
+QUARTER_TYPE_CHOICES = [
+    (QUARTER_TYPE_CLASSIQUES, "Classiques"),
+    (QUARTER_TYPE_ACCUEILS, "Accueils de classe"),
+    (QUARTER_TYPE_TOUS, "Tous"),
+]
+
+QUARTER_TYPE_SCOPE_LABELS = {
+    QUARTER_TYPE_CLASSIQUES: "Ateliers classiques",
+    QUARTER_TYPE_ACCUEILS: "Accueils de classe",
+    QUARTER_TYPE_TOUS: "Tous les ateliers",
+}
+
+QUARTER_TYPE_SCOPE_DESCRIPTIONS = {
+    QUARTER_TYPE_CLASSIQUES: (
+        "Ateliers classiques uniquement (hors accueils de classe)"
+    ),
+    QUARTER_TYPE_ACCUEILS: "Accueils de classe uniquement",
+    QUARTER_TYPE_TOUS: "Ateliers classiques et accueils de classe",
+}
+
 
 def _format_time_fr(value):
     """Formate une heure à la française : 14h ou 14h30."""
@@ -2572,6 +2596,18 @@ def _parse_quarter_params(request):
     return year, quarter
 
 
+def _parse_quarter_type(request):
+    """Lit ?type=classiques|accueils|tous (défaut : classiques)."""
+    raw = (request.GET.get("type") or "").strip().lower()
+    if raw in (
+        QUARTER_TYPE_CLASSIQUES,
+        QUARTER_TYPE_ACCUEILS,
+        QUARTER_TYPE_TOUS,
+    ):
+        return raw
+    return QUARTER_TYPE_CLASSIQUES
+
+
 def _quarter_bounds(year, quarter):
     """Retourne (premier jour, dernier jour) du trimestre."""
     first_month = (quarter - 1) * 3 + 1
@@ -2584,17 +2620,18 @@ def _quarter_bounds(year, quarter):
 @login_required(login_url="login")
 @user_passes_test(is_staff_or_superuser_or_in_comm_group)
 def workshop_quarter(request):
-    """Vue trimestrielle : 3 calendriers mensuels, classiques par lieu."""
+    """Vue trimestrielle : 3 calendriers mensuels, filtre par lieu et type."""
     year, quarter = _parse_quarter_params(request)
+    type_filter = _parse_quarter_type(request)
     first_day, last_day = _quarter_bounds(year, quarter)
 
+    workshops_qs = Workshop.objects.filter(date__lte=last_day)
+    if type_filter == QUARTER_TYPE_CLASSIQUES:
+        workshops_qs = workshops_qs.filter(class_welcome=False)
+    elif type_filter == QUARTER_TYPE_ACCUEILS:
+        workshops_qs = workshops_qs.filter(class_welcome=True)
     workshops = (
-        Workshop.objects.filter(
-            class_welcome=False,
-            date__lte=last_day,
-        )
-        .filter(Q(date_end__isnull=True) | Q(date_end__gte=first_day))
-        .filter(date__lte=last_day)
+        workshops_qs.filter(Q(date_end__isnull=True) | Q(date_end__gte=first_day))
         .select_related("location")
         .order_by("date", "start_time")
     )
@@ -2626,6 +2663,7 @@ def workshop_quarter(request):
             "location_id": (workshop.location.pk if workshop.location else 0),
             "color": color,
             "text_color": _text_color_for_bg(color),
+            "is_class_welcome": workshop.class_welcome,
         }
         if workshop.location:
             locations_in_quarter[workshop.location.pk] = {
@@ -2735,6 +2773,7 @@ def workshop_quarter(request):
                 "time_display": _format_workshop_time_fr(workshop),
                 "type_display": workshop.get_event_type_display(),
                 "show_type_badge": workshop.event_type != "atelier",
+                "is_class_welcome": workshop.class_welcome,
                 "age_display": workshop.age_range_display,
                 "summary": workshop.summary,
                 "booking_info": workshop.booking_info,
@@ -2812,10 +2851,23 @@ def workshop_quarter(request):
 
     total_displayed = sum(len(items) for items in by_day.values())
 
+    type_options = [
+        {
+            "value": value,
+            "label": label,
+            "active": value == type_filter,
+        }
+        for value, label in QUARTER_TYPE_CHOICES
+    ]
+
     context = {
         "year": year,
         "quarter": quarter,
         "quarter_label": f"T{quarter} {year}",
+        "type_filter": type_filter,
+        "type_options": type_options,
+        "scope_label": QUARTER_TYPE_SCOPE_LABELS[type_filter],
+        "scope_description": QUARTER_TYPE_SCOPE_DESCRIPTIONS[type_filter],
         "quarter_months": quarter_months,
         "weekday_names": QUARTER_WEEKDAY_NAMES,
         "legend": legend,

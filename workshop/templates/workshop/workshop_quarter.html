@@ -1,6 +1,6 @@
 {% extends "base_new.html" %}
 
-{% block title %}Trimestre {{ quarter_label }} — Ateliers classiques | {{ block.super }}{% endblock %}
+{% block title %}Trimestre {{ quarter_label }} — {{ scope_label }} | {{ block.super }}{% endblock %}
 
 {% block content %}
 <div class="bg-white border-b border-slate-200 print:border-0">
@@ -8,19 +8,19 @@
         <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold text-slate-900">Vue trimestrielle — {{ quarter_label }}</h1>
-                <p class="text-sm text-slate-600 mt-1">Ateliers classiques uniquement (hors accueils de classe) — {{ total_displayed }} occurrence{{ total_displayed|pluralize }} affichée{{ total_displayed|pluralize }} sur le trimestre.</p>
+                <p class="text-sm text-slate-600 mt-1">{{ scope_description }} — {{ total_displayed }} occurrence{{ total_displayed|pluralize }} affichée{{ total_displayed|pluralize }} sur le trimestre.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0 self-start print:hidden">
-                <a href="{% url 'workshop_list' %}?year={{ year }}"
+                <a href="{% url 'workshop_list' %}?year={{ year }}{% if type_filter == 'classiques' %}&class_welcome=no{% elif type_filter == 'accueils' %}&class_welcome=yes{% endif %}"
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white text-[#4a6fa5] border border-[#dce3ef] text-sm font-medium hover:bg-[#e8eef7] transition-colors">
                     <i class="bx bx-list-ul text-sm" aria-hidden="true"></i> Liste
                 </a>
-                <a href="?annee={{ prev_year }}&trimestre={{ prev_quarter }}"
+                <a href="?annee={{ prev_year }}&trimestre={{ prev_quarter }}&type={{ type_filter }}"
                     class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white text-[#5a6f80] border border-[#dce3ef] text-sm font-medium hover:bg-[#f8f9fc] transition-colors"
                     aria-label="Trimestre précédent (T{{ prev_quarter }} {{ prev_year }})">
                     <i class="bx bx-chevron-left text-sm" aria-hidden="true"></i> T{{ prev_quarter }}
                 </a>
-                <a href="?annee={{ next_year }}&trimestre={{ next_quarter }}"
+                <a href="?annee={{ next_year }}&trimestre={{ next_quarter }}&type={{ type_filter }}"
                     class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white text-[#5a6f80] border border-[#dce3ef] text-sm font-medium hover:bg-[#f8f9fc] transition-colors"
                     aria-label="Trimestre suivant (T{{ next_quarter }} {{ next_year }})">
                     T{{ next_quarter }} <i class="bx bx-chevron-right text-sm" aria-hidden="true"></i>
@@ -39,7 +39,7 @@
             <div class="flex flex-wrap gap-2" role="group" aria-labelledby="quarter-label">
                 {% for q in "1234" %}
                 {% with q_num=forloop.counter %}
-                <a href="?annee={{ year }}&trimestre={{ q_num }}"{% if quarter == q_num %} aria-current="page"{% endif %}
+                <a href="?annee={{ year }}&trimestre={{ q_num }}&type={{ type_filter }}"{% if quarter == q_num %} aria-current="page"{% endif %}
                     class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors {% if quarter == q_num %}bg-[#4a6fa5] text-white{% else %}bg-white text-[#4a6fa5] border border-[#dce3ef] hover:bg-[#e8eef7]{% endif %}">
                     T{{ q_num }}
                 </a>
@@ -49,9 +49,20 @@
             <span class="text-sm font-medium text-[#5a6f80] ml-2" id="year-label">Année :</span>
             <div class="flex flex-wrap gap-2" role="group" aria-labelledby="year-label">
                 {% for y in available_years %}
-                <a href="?annee={{ y }}&trimestre={{ quarter }}"{% if year == y %} aria-current="page"{% endif %}
+                <a href="?annee={{ y }}&trimestre={{ quarter }}&type={{ type_filter }}"{% if year == y %} aria-current="page"{% endif %}
                     class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors {% if year == y %}bg-[#4a6fa5] text-white{% else %}bg-white text-[#4a6fa5] border border-[#dce3ef] hover:bg-[#e8eef7]{% endif %}">
                     {{ y }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 mt-4 print:hidden">
+            <span class="text-sm font-medium text-[#5a6f80]" id="type-label">Type :</span>
+            <div class="flex flex-wrap gap-2" role="group" aria-labelledby="type-label">
+                {% for opt in type_options %}
+                <a href="?annee={{ year }}&trimestre={{ quarter }}&type={{ opt.value }}"{% if opt.active %} aria-current="page"{% endif %}
+                    class="px-3 py-1.5 rounded-lg text-sm font-medium transition-colors {% if opt.active %}bg-[#4a6fa5] text-white{% else %}bg-white text-[#4a6fa5] border border-[#dce3ef] hover:bg-[#e8eef7]{% endif %}">
+                    {{ opt.label }}
                 </a>
                 {% endfor %}
             </div>
@@ -85,7 +96,7 @@
             {% endfor %}
         </div>
         {% else %}
-        <p class="text-sm text-[#5a6f80] mt-2">Aucun atelier classique sur ce trimestre.</p>
+        <p class="text-sm text-[#5a6f80] mt-2">Aucun atelier sur ce trimestre.</p>
         {% endif %}
     </div>
 </section>
@@ -132,10 +143,11 @@
                                 data-tip-date="{{ cell.date|date:'l d F Y'|capfirst }}"
                                 data-tip-time="{{ event.start_time|time:'H:i' }} – {{ event.end_time|time:'H:i' }}"
                                 data-tip-location="{{ event.location_name|escape }}{% if event.location_city %} ({{ event.location_city|escape }}){% endif %}"
+                                data-tip-kind="{% if event.is_class_welcome %}Accueil de classe{% endif %}"
                                 class="block truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-5 hover:opacity-85 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-[#4a6fa5]"
                                 style="background-color: {{ event.color }}; color: {{ event.text_color }};"
-                                title="{{ event.name }} — {{ event.start_time|time:'H:i' }} · {{ event.location_name }}{% if event.location_city %} ({{ event.location_city }}){% endif %}">
-                                {{ event.start_time|time:"H:i" }} {{ event.name }}
+                                title="{{ event.name }} — {{ event.start_time|time:'H:i' }} · {{ event.location_name }}{% if event.location_city %} ({{ event.location_city }}){% endif %}{% if event.is_class_welcome %} · Accueil de classe{% endif %}">
+                                {% if event.is_class_welcome %}<i class="bx bx-school text-[10px]" aria-hidden="true"></i> {% endif %}{{ event.start_time|time:"H:i" }} {{ event.name }}
                             </a>
                             {% endfor %}
                         </div>
@@ -214,6 +226,11 @@
                         {% for item in month.workshops %}
                         <li class="border-l-2 pl-3" style="border-color: {{ loc.color }};">
                             <div class="flex flex-wrap items-center gap-2">
+                                {% if item.is_class_welcome %}
+                                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">
+                                    <i class="bx bx-school text-xs" aria-hidden="true"></i> Accueil de classe
+                                </span>
+                                {% endif %}
                                 {% if item.show_type_badge %}
                                 <span class="inline-flex items-center rounded-full bg-[#e8eef7] px-2 py-0.5 text-xs font-medium text-[#4a6fa5]">{{ item.type_display }}</span>
                                 {% endif %}
@@ -508,6 +525,11 @@ document.addEventListener('DOMContentLoaded', function() {
             if (location) {
                 if (meta) tip.appendChild(document.createElement('br'));
                 tip.appendChild(el('span', '', location));
+            }
+            const kind = badge.getAttribute('data-tip-kind');
+            if (kind) {
+                tip.appendChild(document.createElement('br'));
+                tip.appendChild(el('span', 'tip-meta', kind));
             }
             const detail = el('a', 'tip-hint', 'Voir le détail ›');
             detail.setAttribute('href', badge.getAttribute('href') || '#');

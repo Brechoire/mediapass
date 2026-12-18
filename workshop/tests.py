@@ -3109,6 +3109,90 @@ class WorkshopQuarterViewTests(TestCase):
         self.assertContains(response, "Copier tout le trimestre")
         self.assertContains(response, "Copier tout le mois")
 
+    def test_default_type_filter_is_classiques(self):
+        self.login()
+        response = self.client.get(
+            reverse("workshop_quarter"),
+            {"annee": "2026", "trimestre": "1"},
+        )
+        self.assertEqual(response.context["type_filter"], "classiques")
+        self.assertContains(
+            response,
+            "Ateliers classiques uniquement (hors accueils de classe)",
+        )
+        self.assertContains(response, "?annee=2026&trimestre=1&type=classiques")
+        self.assertContains(response, "class_welcome=no")
+        self.assertNotContains(response, "Accueil classe Janvier")
+
+    def test_type_accueils_shows_only_class_welcome(self):
+        self.login()
+        response = self.client.get(
+            reverse("workshop_quarter"),
+            {"annee": "2026", "trimestre": "1", "type": "accueils"},
+        )
+        self.assertEqual(response.context["type_filter"], "accueils")
+        self.assertContains(response, "Accueils de classe uniquement")
+        self.assertContains(response, "Accueil classe Janvier")
+        self.assertNotContains(response, "Classique Janvier")
+        self.assertNotContains(response, "Chevauchement T1")
+        names = [
+            item["name"]
+            for loc in response.context["quarter_program"]
+            for month in loc["months"]
+            for item in month["workshops"]
+        ]
+        self.assertEqual(names, ["Accueil classe Janvier"])
+        legend = {item["name"]: item for item in response.context["legend"]}
+        self.assertEqual(legend["Le 36"]["count"], 1)
+        self.assertContains(response, 'data-tip-kind="Accueil de classe"')
+        self.assertContains(response, "Accueil classe Janvier (Accueil de classe)")
+        self.assertContains(response, "class_welcome=yes")
+
+    def test_type_tous_includes_classiques_and_accueils(self):
+        self.login()
+        response = self.client.get(
+            reverse("workshop_quarter"),
+            {"annee": "2026", "trimestre": "1", "type": "tous"},
+        )
+        self.assertEqual(response.context["type_filter"], "tous")
+        self.assertContains(
+            response, "Ateliers classiques et accueils de classe"
+        )
+        self.assertContains(response, "Classique Janvier")
+        self.assertContains(response, "Accueil classe Janvier")
+        self.assertContains(response, "Chevauchement T1")
+        program = response.context["quarter_program"]
+        loc_anor = next(loc for loc in program if loc["name"] == "Le 36")
+        self.assertEqual(loc_anor["count"], 2)
+        january_items = loc_anor["months"][0]["workshops"]
+        self.assertEqual(
+            [item["name"] for item in january_items],
+            ["Classique Janvier", "Accueil classe Janvier"],
+        )
+        self.assertFalse(january_items[0]["is_class_welcome"])
+        self.assertTrue(january_items[1]["is_class_welcome"])
+        self.assertContains(response, "Accueil de classe")
+
+    def test_type_invalid_falls_back_to_classiques(self):
+        self.login()
+        response = self.client.get(
+            reverse("workshop_quarter"),
+            {"annee": "2026", "trimestre": "1", "type": "inconnu"},
+        )
+        self.assertEqual(response.context["type_filter"], "classiques")
+        self.assertNotContains(response, "Accueil classe Janvier")
+
+    def test_type_filter_preserved_in_navigation_links(self):
+        self.login()
+        response = self.client.get(
+            reverse("workshop_quarter"),
+            {"annee": "2026", "trimestre": "2", "type": "tous"},
+        )
+        self.assertContains(response, "?annee=2026&trimestre=1&type=tous")
+        self.assertContains(response, "?annee=2026&trimestre=3&type=tous")
+        self.assertContains(response, "?annee=2026&trimestre=4&type=tous")
+        self.assertContains(response, "?annee=2026&trimestre=2&type=tous")
+
 
 class WorkshopAgeRangeTests(TestCase):
     """Tranche d'âge des ateliers classiques (miroir médiathèque)."""
